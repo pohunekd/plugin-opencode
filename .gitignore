@@ -8,3 +8,7 @@ release-dir/
 # Capture scratch (scripts/capture --root, default below the repository). The
 # committed evidence lives in compat/capture and corpus/.
 .capture/
+
+# Python bytecode caches from running the analyzers.
+__pycache__/
+*.pyc
