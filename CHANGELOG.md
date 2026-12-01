@@ -1,8 +1,49 @@
 # Changelog
 
-All notable changes to the generated plugin repository are recorded here.
-The template ships the `0.1.0` entry only.
+All notable changes to this plugin repository are recorded here.
+
+## Unreleased
+
+- Bootstrap from the `runtime/` variant of `pohunek-plugin-template`:
+  package id `pohunek.runtime.opencode`, runtime id `opencode`, program
+  `opencode`, the index claim and the topics of a runtime plugin.
+- `scripts/install-upstream.sh` installs the OpenCode release pinned in
+  `compat/RELEASE` from the npm registry of its platform package, checks the
+  registry's sha512 integrity and the sha256 of the binary it ships, and
+  installs it as `$UPSTREAM_BIN/opencode`.
+- `scripts/capture`, the capture kit: runs each release as `/usr/bin/env -i`
+  with a `bash` that reads no startup file, in unprivileged user, mount,
+  network and PID namespaces with loopback only, masks the host `HOME`,
+  `/run/user` and `/opt`, and puts the workspace, the CLI, the stub and the
+  `HOME`/`XDG_*` roots below a private `/tmp`, at three widths; it records the
+  environment names it saw, the loopback-only probe and the process trees, and
+  commits them beside the screens and session ids under `compat/capture/`.
+- `scripts/check-lock` checks that the descriptor's version range,
+  `compat/RELEASE` and `compat/compatibility-lock.json` agree.
+- `scripts/capture` binds the scenario and the CLI into the private `/tmp`
+  before it masks `/home`, `/run/user` and `/opt`, so the default `.capture` of
+  a checkout below `/home` runs, and every setup step is fatal and names itself
+  (`capture: setup failed: <step>`) instead of leaving an error screen.
+  `scripts/check-capture-isolation` checks both: a plain and a `/home`-rooted
+  scratch root reach the CLI, and a broken setup fails loudly.
+- `scripts/check-evidence` also refuses the TUI's abbreviated host paths
+  (`/…/m2…/t/...`, `/…/2.2.5/...`), with `scripts/check-evidence-selftest`
+  proving the round-1 evidence fails the new scanner while the container's own
+  `/…/capt…/ws` still passes. The CI `evidence` job runs both checks.
+- The bare-UUID scenarios record that OpenCode 2.x refuses an id without the
+  `ses` prefix, so the descriptor declares no native reference and unsupported
+  resume until slice 4 brings the 0.46 `assigned-reference-prefix-v1`.
+- The detection manifest opts into the OSC 7501 program-status protocol
+  (`[program_status] app = "opencode"`, `answer_probe = true`): the TUI waits
+  for the terminal's echo of that probe before it draws, and reports its own
+  `idle`/`working`/`blocked` records afterwards.
+- `compat/RELEASE` and `compat/compatibility-lock.json` pin the two captured
+  releases and record what the capture saw.
+- `corpus/` holds the captured detection corpus of the two releases, and
+  `package/detect.toml` is written from it: blocked for the permission dialog,
+  the question form and the release-highlights dialog, working for the turn's
+  interrupt bar, idle for the composer.
 
 ## 0.1.0
 
-- Initial release of the example plugin.
+- Planned: the runtime package of slice 4 of the OpenCode design.

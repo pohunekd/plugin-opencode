@@ -1,0 +1,18 @@
+{
+  "fields": {
+    "strategy": "command-new"
+  },
+  "processes": [],
+  "raw": [
+    "raw-new-session.json"
+  ],
+  "release": "2.4.3",
+  "requests": [],
+  "scenario": "new-session",
+  "screens": [
+    "screen-after.txt",
+    "screen-idle.txt",
+    "screen-palette.txt"
+  ],
+  "width": 20
+}

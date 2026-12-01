@@ -1,0 +1,82 @@
+# Activity manifest of the OpenCode runtime package.
+#
+# The phrases come from the screens the capture kit committed under
+# `corpus/screens/`: the composer is the idle state, the interrupt bar and the
+# progress bar are the working state, and the permission dialog, the question
+# form and the release-highlights dialog are the blocked state. The rules read
+# the whole recent screen, so a phrase that a transcript quotes (a `cat` of this
+# file, a pasted log) is not distinguished from the state it names; the negative
+# corpus cases that pin that boundary are owed by slice 4.
+#
+# Before it draws its first frame the TUI asks the terminal for the OSC 7501
+# program-status protocol (`ESC ] 7501 ; ? ST`) and waits for the echo; without
+# the answer it writes its capability probes and nothing else
+# (`compat/capture/*/*/first-start` shows the drawn screen `tmux` gives it).
+# OpenCode then reports its own state as `state=idle|working|blocked` records
+# under `app=opencode` (`packages/tui/src/context/program-status.ts`), so the
+# worker answers the probe and those records are authoritative for the release
+# the capture covers.
+#
+# Detection is screen-based: OpenCode's terminal title only names the session
+# ("OpenCode", or "OC | <session title>") and does not change with the activity.
+
+[[rules]]
+id = "blocked_permission"
+state = "blocked"
+priority = 200
+region = "whole_recent"
+any = [{ contains = "Permission required" }, { contains = "Allow once" }]
+
+[[rules]]
+id = "blocked_question"
+state = "blocked"
+priority = 190
+region = "whole_recent"
+# The form's footer says `enter submit` at width 60 and 100; at width 20 it is
+# drawn one fragment per line (`ent`/`er`/`sub`/`mit`), while the wrapped option
+# `3. Type your` stays intact, so that is the second gate and the one the
+# width-20 capture matches.
+any = [{ contains = "Type your" }, { contains = "enter submit" }]
+
+[[rules]]
+id = "blocked_release_highlights"
+state = "blocked"
+priority = 180
+region = "whole_recent"
+# Opened once after an update, over the composer, when a `seen` version older
+# than the running one is recorded (packages/tui/src/util/highlights.ts).
+# The title wraps to `What's` / `new in 2.` / `4.3` at width 20, and only the
+# wrapped half stays inside the visible region, so a version-shaped `new in`
+# line is the fallback.
+any = [{ contains = "What's new in " }, { line_regex = "^\\s*new in [0-9][0-9.]*$" }]
+
+[[rules]]
+id = "working_turn"
+state = "working"
+priority = 100
+region = "whole_recent"
+# A running turn draws the progress bar above the interrupt hint; its unfilled
+# cells render as ⬝ at every width, while the hint itself truncates
+# (`esc interrupt`, `esc ...rrupt`, `esc...rupt`). A dialog's close hint is a
+# bare `esc` with no progress bar, so it never reads as a turn.
+all = [{ contains = "⬝" }, { contains = "esc" }]
+not = { contains = "esc dismiss" }
+
+[[rules]]
+id = "idle_composer"
+state = "idle"
+priority = 50
+region = "whole_recent"
+# `Ask anything` is only what an empty session draws; a session with history
+# shows its transcript above the composer. The composer's bottom border is drawn
+# in both states, so it is the idle marker, and a running turn is caught by the
+# higher-priority working rule.
+any = [{ contains = "Ask anything" }, { contains = "╹▀▀" }]
+
+[program_status]
+# The app name the TUI puts in its records (`packages/tui/src/context/
+# program-status.ts`: `const APP = "opencode"`).
+app = "opencode"
+# The worker echoes `ESC ] 7501 ; ? ST`, which is what lets the TUI leave its
+# capability probing and draw.
+answer_probe = true

@@ -1,0 +1,12 @@
+{
+  "fields": {
+    "strategy": "version"
+  },
+  "processes": [],
+  "raw": [],
+  "release": "2.4.3",
+  "requests": [],
+  "scenario": "version",
+  "screens": [],
+  "width": 60
+}

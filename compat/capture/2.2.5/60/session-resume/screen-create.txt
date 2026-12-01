@@ -1,0 +1,40 @@
+   capture title                 +
+
+  ┃
+  ┃  first turn
+  ┃
+
+     capture reply
+
+     Build · Stub model · 45ms · 192.3 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · Stub model Stub
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /tmp/capture/ws:main            15 (0%)  ctrl+p commands
+

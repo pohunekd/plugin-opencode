@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ┃ /new           ┃
+ ┃ /btw           ┃
+ ┃ /diff          ┃
+ ┃ /cd            ┃
+ ┃ /worktrees     ┃
+ ┃
+ ┃ /new
+ ┃
+ ┃ Stub model
+ ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+ /…/capture/ws:main
+
+
+
+
+
+
+
+
+
+
+
+
+

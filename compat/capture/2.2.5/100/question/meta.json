@@ -1,0 +1,30 @@
+{
+  "fields": {
+    "strategy": "tool-question"
+  },
+  "processes": [
+    "processes-asked.json"
+  ],
+  "raw": [
+    "raw-question.json"
+  ],
+  "release": "2.2.5",
+  "requests": [
+    {
+      "kind": "text",
+      "reply": 0,
+      "tools": 0
+    },
+    {
+      "kind": "tool",
+      "reply": 1,
+      "tools": 12
+    }
+  ],
+  "scenario": "question",
+  "screens": [
+    "screen-asked.txt",
+    "screen-question.txt"
+  ],
+  "width": 100
+}

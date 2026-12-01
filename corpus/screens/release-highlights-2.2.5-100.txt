@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+                       What's new in 2.2.5                                esc
+
+
+                       Worktree and Shell Mode Shortcuts
+                       Press ⌘⌥O on macOS or Ctrl+Alt+O on Windows and Linux
+                       to choose a worktree, and ⌘⌥B or Ctrl+Alt+B to choose
+                       its base branch. ⌘⇧X or Ctrl+Shift+X now toggles shell
+                       mode in the composer.
+
+                       Send Quotes From the Comment Popup
+                       Hold ⌘ or Ctrl in the quote popup to turn its
+             ┃         checkmark into send, or press ⌘Enter or Ctrl+Enter, to
+             ┃  Ask    send just that quote and comment while leaving the
+             ┃         rest of the composer untouched.
+             ┃  Buil
+             ╹▀▀▀▀▀▀   Percentage Compaction Buffer                             ▀▀▀▀▀▀▀▀
+             /tmp/ca   Set "compaction": { "buffer": "20%" } in opencode.json   commands
+                       to keep a share of each model's context window free,
+                       so one setting fits models with small and large
+                       windows. Token counts still work.
+
+
+                       scroll ↑/↓                                       ok
+
+
+
+
+
+
+                                                                                             2.2.5
+

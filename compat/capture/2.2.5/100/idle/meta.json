@@ -1,0 +1,18 @@
+{
+  "fields": {
+    "strategy": "launch"
+  },
+  "processes": [
+    "processes-idle.json"
+  ],
+  "raw": [
+    "raw-idle.json"
+  ],
+  "release": "2.2.5",
+  "requests": [],
+  "scenario": "idle",
+  "screens": [
+    "screen-idle.txt"
+  ],
+  "width": 100
+}

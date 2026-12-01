@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                            ▄
+  ┃ /new          New session                            ┃
+  ┃ /btw          One-shot answer from the session's con ┃
+  ┃ /diff         Open diff viewer                       ┃
+  ┃ /cd           Change working directory               ┃
+  ┃ /worktrees    Manage workspaces                      ┃
+  ┃
+  ┃  /new
+  ┃
+  ┃  Build · Stub model Stub
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /tmp/capture/ws:main   shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+
+

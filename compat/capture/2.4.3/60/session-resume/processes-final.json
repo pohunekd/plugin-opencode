@@ -1,0 +1,61 @@
+{
+  "cli": [
+    2917836,
+    2917857
+  ],
+  "count": 4,
+  "processes": [
+    {
+      "args": "/bin/bash --noprofile --norc $CAPTURE/s/2.4.3/60/session-resume/inner.sh --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "comm": "bash",
+      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child /usr/bin/env -i /bin/bash --noprofile --norc $CAPTURE/s/2.4.3/60/session-resume/inner.sh --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "pgid": 2917772,
+      "pid": 2917784,
+      "ppid": 2917772,
+      "sid": 2917772
+    },
+    {
+      "args": "python3 -I /tmp/capture/stub/model-stub --port 18431 --script /tmp/capture/stub/script.json --log /tmp/capture/stub/requests.jsonl",
+      "comm": "python3",
+      "parent_args": "/bin/bash --noprofile --norc $CAPTURE/s/2.4.3/60/session-resume/inner.sh --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "pgid": 2917772,
+      "pid": 2917821,
+      "ppid": 2917784,
+      "sid": 2917772
+    },
+    {
+      "args": "/tmp/capture/bin/opencode --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "comm": "opencode",
+      "parent_args": "/bin/bash --noprofile --norc $CAPTURE/s/2.4.3/60/session-resume/inner.sh --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "pgid": 2917772,
+      "pid": 2917836,
+      "ppid": 2917784,
+      "sid": 2917772
+    },
+    {
+      "args": "/tmp/capture/bin/opencode serve --stdio --port 0",
+      "comm": "opencode",
+      "parent_args": "/tmp/capture/bin/opencode --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "pgid": 2917857,
+      "pid": 2917857,
+      "ppid": 2917836,
+      "sid": 2917857
+    }
+  ],
+  "pty_daemons": [],
+  "root_pid": 2917772,
+  "serve_service": [],
+  "serve_stdio": [
+    2917857
+  ],
+  "sessions": {
+    "2917772": [
+      2917784,
+      2917821,
+      2917836
+    ],
+    "2917857": [
+      2917857
+    ]
+  }
+}

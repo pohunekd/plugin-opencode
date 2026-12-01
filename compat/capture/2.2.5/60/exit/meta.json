@@ -1,0 +1,16 @@
+{
+  "fields": {
+    "strategy": "exit"
+  },
+  "processes": [],
+  "raw": [
+    "raw-exit.json"
+  ],
+  "release": "2.2.5",
+  "requests": [],
+  "scenario": "exit",
+  "screens": [
+    "screen-exit.txt"
+  ],
+  "width": 60
+}

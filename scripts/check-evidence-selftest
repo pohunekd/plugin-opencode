@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Self-test of `scripts/check-evidence`.
+
+The round-1 evidence (commit 4d758a2aa) carried the TUI-abbreviated host path
+`/…/m2…/t/repository-only/capture/s/...` in 93 files, and the scanner of that
+round matched no needle in any of them. This test writes the exact strings of
+that evidence into a fixture tree, proves the old full-prefix scanner passes
+it, proves the scanner now fails it, and proves the capture container's own
+abbreviations still pass. Run from the repository root:
+
+    scripts/check-evidence-selftest
+"""
+
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+CHECK = HERE / "check-evidence"
+
+# Host prefixes, exactly as `check-evidence` refuses them.
+HOST_PREFIXES = ("/home/", "/mnt/", "/Users/", "/root/", "/var/home/", "/media/")
+
+# The committed screens of 4d758a2aa, copied from
+# `git grep -h '…' 4d758a2aa -- compat/capture`.
+ROUND_ONE_LEAKS = """\
+  /…/m2…/t/repository-only/capture/s/2.4.3/100/after-turn/ws:main   15 (0%)  ctrl+p commands
+  /…/m2_4t/t/repository-only/capture/s/2.2.5/100/working/ws:main   15 (0%)  ctrl+p commands
+  /…/t/repository-only/capture/s/2.2.5/100/session-resume/ws:main  15 (0%)  ctrl+p commands
+  /…/repository…/capture/s/2.2.5/100/session-unhyphenated/ws:main  15 (0%)  ctrl+p commands
+  /…/cap-…/s/2.4.3/100/first-start/ws:main  shift+tab agents  ctrl+p commands
+  /…/p…/capture/s/2.4.3/100/idle/ws:main  shift+tab agents  ctrl+p commands
+  /…/2.2.5/100/release-highlights/ws:main
+  /…/60/working/ws:main
+  /…/ca…/s/2.4.3/60/session-resume/ws
+  /…/capture/s/2.4.3/100/working/ws:main
+…/m2…/t/repository-only/capture/s/2.2.5/100/working/ws:main
+""".strip("\n").splitlines()
+
+# A full host path, which the old scanner already refused.
+FULL_PATH_LEAK = [
+    "  /home/runner/work/plugin-opencode/plugin-opencode/.capture/s/2.4.3/100/idle/ws",
+]
+
+# Legitimate lines: the capture container's own tree, full or abbreviated.
+ALLOWED = """\
+  /…/capture/ws:main  15 (0%)  ctrl+p commands
+  /…/capt…/ws:main  15 (0%)  ctrl+p commands
+  /tmp/ca   Set "compaction": { "buffer": "20%" } in opencode.json   commands
+  /tmp/capture/ws:main  15 (0%)  ctrl+p commands
+  Ask anything… "What is the tech stack of this project?"
+""".strip("\n").splitlines()
+
+
+def legacy_scan(text):
+    """The scanner of round 1: full host prefixes only."""
+    return [needle for needle in HOST_PREFIXES if needle in text]
+
+
+def run_scanner(root):
+    return subprocess.run(
+        [sys.executable, "-I", str(CHECK), "--root", str(root)],
+        capture_output=True,
+        text=True,
+    )
+
+
+def write_fixture(root, name, lines):
+    path = root / "compat" / "capture" / "fixture" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (root / "corpus" / "screens").mkdir(parents=True, exist_ok=True)
+
+
+def main():
+    failures = []
+    with tempfile.TemporaryDirectory(prefix="check-evidence-selftest-") as tmp:
+        root = pathlib.Path(tmp)
+
+        leaked = root / "leaked"
+        write_fixture(leaked, "screen-round1.txt", ROUND_ONE_LEAKS)
+        text = (leaked / "compat" / "capture" / "fixture" / "screen-round1.txt").read_text(
+            encoding="utf-8"
+        )
+        if legacy_scan(text):
+            failures.append("the old scanner already refused the round-1 fixture")
+        result = run_scanner(leaked)
+        if result.returncode != 1:
+            failures.append(
+                f"the scanner passed the round-1 fixture (rc={result.returncode}): {result.stdout}"
+            )
+        for needle in (
+            "/…/m2…/t/repository-only",
+            "/…/t/repository-only",
+            "/…/repository…/capture",
+            "/…/cap-…/s",
+            "/…/p…/capture",
+            "/…/2.2.5/100",
+            "/…/60/working",
+            "/…/ca…/s",
+            "/…/capture/s/",
+            "…/m2…/t/repository-only",
+        ):
+            if needle not in result.stdout:
+                failures.append(f"the scanner did not report the fragment {needle!r}")
+
+        full = root / "full"
+        write_fixture(full, "screen-full.txt", FULL_PATH_LEAK)
+        text = (full / "compat" / "capture" / "fixture" / "screen-full.txt").read_text(
+            encoding="utf-8"
+        )
+        if not legacy_scan(text):
+            failures.append("the old scanner no longer catches a full host path")
+        result = run_scanner(full)
+        if result.returncode != 1 or "/home/runner/work" not in result.stdout:
+            failures.append("the scanner did not report a full host path")
+
+        clean = root / "clean"
+        write_fixture(clean, "screen-current.txt", ALLOWED)
+        text = (clean / "compat" / "capture" / "fixture" / "screen-current.txt").read_text(
+            encoding="utf-8"
+        )
+        if legacy_scan(text):
+            failures.append("the old scanner refused the current fixture")
+        result = run_scanner(clean)
+        if result.returncode != 0:
+            failures.append(
+                f"the scanner refused the current container paths (rc={result.returncode}): "
+                f"{result.stdout}"
+            )
+
+    if failures:
+        print("check-evidence-selftest: FAILED")
+        for failure in failures:
+            print(f"  {failure}")
+        return 1
+    print(
+        "check-evidence-selftest ok: the old scanner passes the round-1 abbreviated "
+        "paths, the new one fails them, and the container's own paths pass"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

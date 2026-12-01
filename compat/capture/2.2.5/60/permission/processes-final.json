@@ -1,0 +1,61 @@
+{
+  "cli": [
+    3563950,
+    3563960
+  ],
+  "count": 4,
+  "processes": [
+    {
+      "args": "/bin/bash --noprofile --norc $CAPTURE/s/2.2.5/60/permission/inner.sh --standalone",
+      "comm": "bash",
+      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child /usr/bin/env -i /bin/bash --noprofile --norc $CAPTURE/s/2.2.5/60/permission/inner.sh --standalone",
+      "pgid": 3563879,
+      "pid": 3563887,
+      "ppid": 3563879,
+      "sid": 3563879
+    },
+    {
+      "args": "python3 -I /tmp/capture/stub/model-stub --port 18431 --script /tmp/capture/stub/script.json --log /tmp/capture/stub/requests.jsonl",
+      "comm": "python3",
+      "parent_args": "/bin/bash --noprofile --norc $CAPTURE/s/2.2.5/60/permission/inner.sh --standalone",
+      "pgid": 3563879,
+      "pid": 3563914,
+      "ppid": 3563887,
+      "sid": 3563879
+    },
+    {
+      "args": "/tmp/capture/bin/opencode --standalone",
+      "comm": "opencode",
+      "parent_args": "/bin/bash --noprofile --norc $CAPTURE/s/2.2.5/60/permission/inner.sh --standalone",
+      "pgid": 3563879,
+      "pid": 3563950,
+      "ppid": 3563887,
+      "sid": 3563879
+    },
+    {
+      "args": "/tmp/capture/bin/opencode serve --stdio --port 0",
+      "comm": "opencode",
+      "parent_args": "/tmp/capture/bin/opencode --standalone",
+      "pgid": 3563960,
+      "pid": 3563960,
+      "ppid": 3563950,
+      "sid": 3563960
+    }
+  ],
+  "pty_daemons": [],
+  "root_pid": 3563879,
+  "serve_service": [],
+  "serve_stdio": [
+    3563960
+  ],
+  "sessions": {
+    "3563879": [
+      3563887,
+      3563914,
+      3563950
+    ],
+    "3563960": [
+      3563960
+    ]
+  }
+}

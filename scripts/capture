@@ -1,0 +1,990 @@
+#!/usr/bin/env bash
+# Capture kit for the OpenCode runtime package: records what the OpenCode TUI
+# shows, which processes it starts, which session ids it accepts and what it
+# writes to the terminal, without any account, credential or real model.
+#
+# The release pinned in `compat/RELEASE` (and the older release beside it) is
+# installed through `scripts/install-upstream.sh`, which checks the registry
+# integrity and the binary digest. Every scenario runs in an unprivileged user,
+# mount, network and PID namespace with only a loopback interface, its own
+# process tree, a throwaway HOME and XDG roots, and `env -i`. Model turns go to
+# `scripts/model-stub` on loopback with a placeholder key.
+#
+#   scripts/capture [--root DIR] [--out DIR] [--widths "20 60 100"] [--only RE]
+#                  [--corpus-only]
+#   scripts/capture --emit-inner SCN PREFIX   # print the namespace setup script
+#
+# `--root` is the scratch tree (default `.capture` below the repository, which
+# `.gitignore` covers); `--out` is the repository the corpus and the evidence
+# are written into. Evidence lands in `compat/capture/<release>/...` and the
+# detection corpus in `corpus/`; `compat/compatibility-lock.json` records what
+# the run saw. `--emit-inner` prints the namespace setup script for a scenario
+# dir and a prefix without running a capture; `scripts/check-capture-isolation`
+# drives that script.
+#
+# Requires: bash 4+, tmux, curl, openssl, tar, git, ps, python3, unshare, ip.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(dirname "$SCRIPT_DIR")"
+
+ROOT=""
+OUT="$REPO_DIR"
+WIDTHS="20 60 100"
+HEIGHT=40
+ONLY=""
+# Re-derive the corpus and the lock from the evidence already on disk.
+CORPUS_ONLY=0
+# Set by `--emit-inner`: the scenario dir whose setup script is printed.
+EMIT_SCN=""
+EMIT_PREFIX=""
+# Loopback port of the model stub inside the namespace.
+STUB_PORT=18431
+# Placeholder provider key: the stub serves any bearer token and never logs it.
+STUB_KEY=capture-placeholder-key
+STUB_MODEL=stub-model
+PROVIDER_ID=stub
+# Seconds the screen must stay unchanged before a state is captured, and the
+# bound on any wait.
+STABLE=1.0
+# The TUI draws its default model before the configured one resolves, so a
+# launch is given this long to reach its settled first screen.
+WARMUP=6
+WAIT=45
+# Assigned session ids. `SESSION_HYPHEN` and `SESSION_PLAIN` are the shapes the
+# core feature `assigned-reference-prefix-v1` (0.46) generates; `SESSION_BARE`
+# is the bare UUID a v0.44.0 core generates for the same declaration.
+SESSION_HYPHEN="ses_a0000000-0000-4000-8000-00000000000a"
+SESSION_PLAIN="ses_a000000000004000800000000000000b"
+SESSION_BARE="0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42"
+TMUX_SOCKET="opencode-capture"
+PTY_TARGET=0
+RAW_FILE=""
+FAILURES=()
+
+usage() {
+  sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+die() {
+  echo "capture: $*" >&2
+  exit 1
+}
+
+log() {
+  printf 'capture: %s\n' "$*" >&2
+}
+
+parse_args() {
+  while (($# > 0)); do
+    case "$1" in
+      --root) ROOT="$2"; shift 2 ;;
+      --out) OUT="$2"; shift 2 ;;
+      --widths) WIDTHS="$2"; shift 2 ;;
+      --only) ONLY="$2"; shift 2 ;;
+      --corpus-only) CORPUS_ONLY=1; shift ;;
+      --emit-inner) EMIT_SCN="$2"; EMIT_PREFIX="$3"; shift 3 ;;
+      --help | -h) usage; exit 0 ;;
+      *) die "unknown option $1 (try --help)" ;;
+    esac
+  done
+  if [ -z "$ROOT" ]; then
+    ROOT="$REPO_DIR/.capture"
+  fi
+  if [ -n "$EMIT_SCN" ]; then
+    case "$EMIT_SCN" in
+      /*) ;;
+      *) die "--emit-inner needs an absolute scenario dir" ;;
+    esac
+    return 0
+  fi
+  case "$ROOT" in
+    /*) ;;
+    *) die "--root must be an absolute path" ;;
+  esac
+  case "$OUT" in
+    /*) ;;
+    *) die "--out must be an absolute path" ;;
+  esac
+}
+
+require_tools() {
+  local missing=()
+  local tool
+  for tool in tmux curl openssl tar git ps python3 unshare ip sha256sum; do
+    command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+  done
+  if ((${#missing[@]})); then
+    die "missing tools: ${missing[*]}"
+  fi
+}
+
+release_field() {
+  local prefix="$1" key="$2"
+  sed -e 's/#.*//' "$REPO_DIR/compat/RELEASE" |
+    grep -E "^[[:space:]]*$prefix$key=" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]'
+}
+
+platform_package() {
+  case "$(uname -s):$(uname -m)" in
+    Linux:x86_64) printf '@opencode/cli-linux-x64' ;;
+    Linux:aarch64 | Linux:arm64) printf '@opencode/cli-linux-arm64' ;;
+    *) die "no pinned platform package for $(uname -s):$(uname -m)" ;;
+  esac
+}
+
+prefix_dir() { printf '%s/prefix/%s\n' "$ROOT" "$1"; }
+
+scn_dir() { printf '%s/s/%s/%s/%s\n' "$ROOT" "$1" "$2" "$3"; }
+
+# evidence_dir <release> <width> <scenario>: where the run's artefacts live.
+evidence_dir() { printf '%s/compat/capture/%s/%s/%s\n' "$OUT" "$1" "$2" "$3"; }
+
+install_upstream() {
+  local release="$1" prefix
+  prefix="$(prefix_dir "$release")"
+  if [ -x "$prefix/opencode" ]; then
+    # A binary left by an earlier run is trusted only when its digest still
+    # matches the lock; anything else is reinstalled.
+    local want got
+    if [ "$release" = "$(release_field '' release)" ]; then
+      want="$(release_field '' "$(platform_package).bin.sha256")"
+    else
+      want="$(release_field old_ "$(platform_package).bin.sha256")"
+    fi
+    got="$(sha256sum "$prefix/opencode" | cut -d' ' -f1)"
+    if [ -n "$want" ] && [ "$got" = "$want" ]; then
+      log "release $release already installed in $prefix (sha256 matches the lock)"
+      return 0
+    fi
+    log "release $release in $prefix does not match the lock; reinstalling"
+    rm -rf "$prefix"
+  fi
+  log "installing release $release"
+  mkdir -p "$prefix"
+  (
+    cd "$REPO_DIR" || exit 1
+    UPSTREAM_BIN="$prefix" OPENCODE_RELEASE="$release" bash scripts/install-upstream.sh
+  )
+}
+
+# --- isolation -------------------------------------------------------------------
+
+# The script the pane runs inside the namespaces. The pane is started through
+# `env -i` and `bash --noprofile --norc`, so nothing of the caller's environment
+# or shell startup reaches it. Inside, a private tmpfs at `/tmp` carries the
+# whole scenario - the workspace at `/tmp/capture/ws`, the CLI at
+# `/tmp/capture/bin/opencode`, the stub at `/tmp/capture/stub`, the status
+# files at `/tmp/capture/status` and the HOME and XDG roots below `/tmp` - so
+# neither a captured screen nor a process argument ever shows the host layout.
+# The scenario and the CLI are bound into that tree *before* the host home,
+# `/run/user` and `/opt` are masked, so a scratch root below `/home` (the
+# default `.capture` of a checkout there) binds like any other. Every setup step
+# is fatal and names itself: a failed `ip link`, `/proc`, `/tmp` or bind mount
+# ends the scenario with `capture: setup failed: <step>` on stderr, a
+# `failed: <step>` marker and a non-zero exit, never with an error screen a
+# reader could mistake for captured output. The environment names the run
+# actually used are written to `env-names.txt`.
+#
+# inner_script <scenario dir> <prefix> [output path]: writes the script to the
+# path (default `<scenario dir>/inner.sh`) and prints that path. `--emit-inner`
+# passes `/dev/stdout` and returns the script without a path.
+inner_script() {
+  local s="$1" prefix="$2" path="${3:-$1/inner.sh}"
+  cat >"$path" <<INNER
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+# fail <step>: ends the scenario and says which step failed. The marker is
+# written beside the scenario first (the host collects it from there) and
+# through the private /tmp once the masks hide the scenario's host path.
+fail() {
+  printf 'capture: setup failed: %s\n' "\$1" >&2
+  if ! { printf 'failed: %s\n' "\$1" >'$s/setup.txt'; } 2>/dev/null; then
+    { printf 'failed: %s\n' "\$1" >/tmp/capture/status/setup.txt; } 2>/dev/null || true
+  fi
+  exit 1
+}
+
+ip link set lo up || fail 'ip link set lo up (the loopback interface)'
+# The namespace must have loopback only: a connect to a public address has to
+# fail, and the result is recorded so the claim is checkable from the evidence.
+if timeout 5 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' >/dev/null 2>&1; then
+  printf 'reachable\n' >'$s/network.txt'
+  fail 'the network namespace reaches 1.1.1.1:443'
+fi
+printf 'unreachable: 1.1.1.1:443 refused from the namespace\n' >'$s/network.txt'
+mount -t proc proc /proc || fail 'mount -t proc proc /proc'
+mount -t tmpfs tmpfs /tmp || fail 'mount -t tmpfs tmpfs /tmp (the private /tmp)'
+mkdir -p /tmp/capture/ws /tmp/capture/bin /tmp/capture/stub /tmp/capture/status \\
+  /tmp/home /tmp/xdg/config /tmp/xdg/data /tmp/xdg/cache /tmp/xdg/state /tmp/run \\
+  || fail 'mkdir -p under /tmp (the capture tree)'
+
+# Bind the scenario and the CLI first, while their host paths are still
+# reachable: the masks below replace /home, and a source that is masked first
+# can no longer be bound. The scenario's own tmp dir carries the status files
+# the host collects after the masks (env-names.txt, setup.txt), so the CLI never
+# sees the rest of the scenario.
+mount --bind '$s/tmp' /tmp/capture/status || fail "mount --bind $s/tmp -> /tmp/capture/status (the status dir)"
+mount --bind '$s/ws' /tmp/capture/ws || fail "mount --bind $s/ws -> /tmp/capture/ws (the workspace)"
+mount --bind '$prefix' /tmp/capture/bin || fail "mount --bind $prefix -> /tmp/capture/bin (the CLI)"
+mount --bind '$s/stub' /tmp/capture/stub || fail "mount --bind $s/stub -> /tmp/capture/stub (the model stub)"
+mount --bind '$s/home' /tmp/home || fail "mount --bind $s/home -> /tmp/home (the HOME root)"
+mount --bind '$s/config' /tmp/xdg/config || fail "mount --bind $s/config -> /tmp/xdg/config"
+mount --bind '$s/data' /tmp/xdg/data || fail "mount --bind $s/data -> /tmp/xdg/data"
+mount --bind '$s/cache' /tmp/xdg/cache || fail "mount --bind $s/cache -> /tmp/xdg/cache"
+mount --bind '$s/state' /tmp/xdg/state || fail "mount --bind $s/state -> /tmp/xdg/state"
+mount --bind '$s/run' /tmp/run || fail "mount --bind $s/run -> /tmp/run (the XDG runtime root)"
+
+# Only now mask the host layout.
+mount -t tmpfs tmpfs /home || fail 'mount -t tmpfs tmpfs /home (the mask)'
+mount -t tmpfs tmpfs /opt || fail 'mount -t tmpfs tmpfs /opt (the mask)'
+if [ -d /run/user ]; then
+  mount -t tmpfs tmpfs /run/user || fail 'mount -t tmpfs tmpfs /run/user (the mask)'
+fi
+
+export HOME=/tmp/home \\
+  XDG_CONFIG_HOME=/tmp/xdg/config \\
+  XDG_DATA_HOME=/tmp/xdg/data \\
+  XDG_CACHE_HOME=/tmp/xdg/cache \\
+  XDG_STATE_HOME=/tmp/xdg/state \\
+  XDG_RUNTIME_DIR=/tmp/run \\
+  TMPDIR=/tmp \\
+  OPENCODE_DISABLE_AUTOUPDATE=1 \\
+  TERM=xterm-256color LANG=C.UTF-8 USER=capture LOGNAME=capture \\
+  PATH=/tmp/capture/bin:/usr/local/bin:/usr/bin:/bin
+chmod 700 /tmp/run || fail 'chmod 700 /tmp/run (the XDG runtime root)'
+
+# The names this generation really carries, recorded for the lock and the docs,
+# and held against the list the kit sets: a variable the caller's environment
+# leaked in fails the scenario instead of documenting an isolation it lost.
+/usr/bin/env | sed 's/=.*//' | grep -v -x -e PWD -e OLDPWD -e SHLVL -e _ | sort -u \\
+  >/tmp/capture/status/env-names.txt || fail 'write env-names.txt'
+expected='HOME LANG LOGNAME OPENCODE_DISABLE_AUTOUPDATE PATH TERM TMPDIR USER XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_RUNTIME_DIR XDG_STATE_HOME'
+actual=\$(tr '\\n' ' ' </tmp/capture/status/env-names.txt | sed 's/ *$//')
+if [ "\$actual" != "\$expected" ]; then
+  fail "the environment is not the declared one: got [\$actual]"
+fi
+
+python3 -I /tmp/capture/stub/model-stub --port $STUB_PORT \\
+  --script /tmp/capture/stub/script.json \\
+  --log /tmp/capture/stub/requests.jsonl 2>/tmp/capture/stub/stub.err &
+stub_pid=\$!
+stub_up=0
+for _ in \$(seq 1 100); do
+  if (exec 3<>/dev/tcp/127.0.0.1/$STUB_PORT) 2>/dev/null; then
+    stub_up=1
+    break
+  fi
+  sleep 0.1
+done
+[ "\$stub_up" = 1 ] || fail "the model stub did not accept a connection on 127.0.0.1:$STUB_PORT"
+printf 'ok\n' >/tmp/capture/status/setup.txt || fail 'write setup.txt'
+
+cd /tmp/capture/ws
+status=0
+/tmp/capture/bin/opencode "\$@" || status=\$?
+kill "\$stub_pid" 2>/dev/null || true
+exit "\$status"
+INNER
+  if [ "$path" = /dev/stdout ]; then
+    return 0
+  fi
+  chmod +x "$path"
+  printf '%s\n' "$path"
+}
+
+# prepare_scn <release> <width> <scenario> <stub script json> [no-provider|ask]
+prepare_scn() {
+  local release="$1" width="$2" name="$3" script="$4"
+  local mode="${5:-provider}"
+  local s
+  s="$(scn_dir "$release" "$width" "$name")"
+  rm -rf "$s"
+  mkdir -p "$s"/{home,config/opencode,data,cache,state,tmp,run,ws,stub}
+  cp "$REPO_DIR/scripts/model-stub" "$s/stub/model-stub"
+  chmod +x "$s/stub/model-stub"
+  printf '# capture workspace\n' >"$s/ws/README.md"
+  git -c user.name=capture -c user.email=capture@example.invalid -C "$s/ws" init -q -b main
+  git -c user.name=capture -c user.email=capture@example.invalid -C "$s/ws" add README.md
+  git -c user.name=capture -c user.email=capture@example.invalid -C "$s/ws" \
+    commit -q -m 'capture workspace'
+  if [ "$mode" != "no-provider" ]; then
+    local permission=""
+    if [ "$mode" = "ask" ]; then
+      permission=',
+  "permissions": [{ "action": "shell", "resource": "*", "effect": "ask" }]'
+    fi
+    cat >"$s/config/opencode/opencode.json" <<JSON
+{
+  "\$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "$PROVIDER_ID": {
+      "name": "Stub",
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "settings": { "baseURL": "http://127.0.0.1:$STUB_PORT/v1", "apiKey": "$STUB_KEY" },
+      "models": { "$STUB_MODEL": { "name": "Stub model" } }
+    }
+  },
+  "model": "$PROVIDER_ID/$STUB_MODEL"$permission
+}
+JSON
+  fi
+  printf '%s\n' "$script" >"$s/stub/script.json"
+  : >"$s/stub/requests.jsonl"
+  printf '%s\n' "$s"
+}
+
+# --- pty driver (tmux on the host, the CLI inside the namespace) ------------------
+
+tm() { tmux -L "$TMUX_SOCKET" -f /dev/null "$@"; }
+
+pane_dead() {
+  [ "$(tm display-message -p -t "$PTY_TARGET" '#{pane_dead}' 2>/dev/null || echo 0)" = 1 ]
+}
+
+# setup_marker <scenario dir>: the setup status file, through the private /tmp
+# view or beside the scenario for a failure before that bind. Prints nothing
+# (and returns 1) when the inner script left none.
+setup_marker() {
+  local s="$1"
+  if [ -s "$s/tmp/setup.txt" ]; then
+    printf '%s\n' "$s/tmp/setup.txt"
+  elif [ -s "$s/setup.txt" ]; then
+    printf '%s\n' "$s/setup.txt"
+  else
+    return 1
+  fi
+}
+
+# wait_setup <scenario dir> <timeout>: waits for the marker the inner script
+# writes when its setup succeeded. Returns 1 when the pane ended first or the
+# marker names a failed step, so a setup defect never becomes a captured screen.
+wait_setup() {
+  local s="$1" timeout="${2:-30}" start marker
+  start="$(python3 -I -c 'import time; print(time.monotonic())')"
+  while :; do
+    if marker="$(setup_marker "$s")"; then
+      [ "$(head -n 1 "$marker")" = ok ] && return 0
+      return 1
+    fi
+    if pane_dead; then
+      return 1
+    fi
+    if python3 -I -c "import sys, time; sys.exit(0 if time.monotonic() - $start > $timeout else 1)"; then
+      return 1
+    fi
+    sleep 0.1
+  done
+}
+
+# setup_reason <scenario dir>: what to report for a failed setup.
+setup_reason() {
+  local s="$1" marker
+  if marker="$(setup_marker "$s")"; then
+    head -n 1 "$marker"
+  else
+    printf '%s' 'the inner script left no setup status'
+  fi
+}
+
+# launch <scenario dir> <width> <inner script> [cli args...]
+launch() {
+  local s="$1" width="$2" inner="$3" command
+  shift 3
+  RAW_FILE="$s/raw-$width.bin"
+  : >"$RAW_FILE"
+  # A marker left by an earlier launch of the same scenario must not stand in
+  # for the setup of this one.
+  rm -f "$s/setup.txt" "$s/tmp/setup.txt"
+  # The pane starts with an empty environment and a bash that reads no startup
+  # file; everything the scenario needs is exported inside inner.sh.
+  command="exec unshare --user --map-root-user --mount --net --pid --fork --kill-child /usr/bin/env -i /bin/bash --noprofile --norc $(printf '%q' "$inner")"
+  if (($# > 0)); then
+    command="$command $(printf '%q ' "$@")"
+    command="${command% }"
+  fi
+  tm kill-server 2>/dev/null || true
+  tm new-session -d -x "$width" -y "$HEIGHT" -c "$s/ws" "$command"
+  tm set-option -g remain-on-exit on
+  tm pipe-pane -t "$PTY_TARGET" "cat >> $(printf '%q' "$RAW_FILE")"
+  if ! wait_setup "$s"; then
+    local reason screen
+    reason="$(setup_reason "$s")"
+    screen="$(pane_screen | tr '\n' ' ' | cut -c1-240)"
+    stop_pty
+    die "$s: setup failed ($reason); the pane said: $screen"
+  fi
+}
+
+stop_pty() {
+  tm kill-server 2>/dev/null || true
+}
+
+pane_screen() { tm capture-pane -p -t "$PTY_TARGET" 2>/dev/null || true; }
+
+pane_pid() { { tm list-panes -F '#{pane_pid}' 2>/dev/null || true; } | head -n 1; }
+
+pty_type() { tm send-keys -t "$PTY_TARGET" -l "$1"; }
+
+pty_enter() { tm send-keys -t "$PTY_TARGET" Enter; }
+
+pty_keys() { tm send-keys -t "$PTY_TARGET" "$@"; }
+
+# settle <seconds stable> <timeout>: polls the pane until its text stops
+# changing, so a captured screen is a state and not a redraw.
+settle() {
+  local stable="${1:-$STABLE}" timeout="${2:-$WAIT}"
+  local last="" current="" unchanged_since now
+  unchanged_since="$(python3 -I -c 'import time; print(time.monotonic())')"
+  while :; do
+    current="$(pane_screen)"
+    now="$(python3 -I -c 'import time; print(time.monotonic())')"
+    if [ "$current" != "$last" ]; then
+      last="$current"
+      unchanged_since="$now"
+    elif python3 -I -c "import sys; sys.exit(0 if $now - $unchanged_since >= $stable else 1)"; then
+      return 0
+    fi
+    if python3 -I -c "import sys; sys.exit(0 if $now - $unchanged_since >= $timeout else 1)"; then
+      return 1
+    fi
+    sleep 0.2
+  done
+}
+
+# wait_screen <ereg> <timeout>
+wait_screen() {
+  local pattern="$1" timeout="${2:-$WAIT}"
+  local start
+  start="$(python3 -I -c 'import time; print(time.monotonic())')"
+  while :; do
+    if pane_screen | grep -Eq -- "$pattern"; then
+      return 0
+    fi
+    if python3 -I -c "import time, sys; sys.exit(0 if time.monotonic() - $start > $timeout else 1)"; then
+      return 1
+    fi
+    sleep 0.2
+  done
+}
+
+# wait_requests <scenario dir> <count> <timeout>: waits until the stub served
+# that many requests.
+wait_requests() {
+  local s="$1" count="$2" timeout="${3:-$WAIT}"
+  local start
+  start="$(python3 -I -c 'import time; print(time.monotonic())')"
+  while :; do
+    if [ "$(wc -l <"$s/stub/requests.jsonl" 2>/dev/null || echo 0)" -ge "$count" ]; then
+      return 0
+    fi
+    if python3 -I -c "import time, sys; sys.exit(0 if time.monotonic() - $start > $timeout else 1)"; then
+      return 1
+    fi
+    sleep 0.2
+  done
+}
+
+# --- evidence --------------------------------------------------------------------
+
+# screen_snapshot <scenario dir> <label>: the pane text at this moment. The
+# `Pane is dead (status 0, <wall clock>)` banner tmux prints after the process
+# exits is a tmux artefact with a date in it, not application output, so it is
+# dropped: the committed screen must not depend on when the run happened.
+screen_snapshot() {
+  local s="$1" label="$2"
+  { pane_screen || true; } | grep -v '^Pane is dead' >"$s/screen-$label.txt" || true
+}
+
+# version_stdout <scenario dir> <prefix>: runs `opencode --version` in the same
+# namespaces and cleared environment, without a pty, and keeps what it printed.
+version_stdout() {
+  local s="$1" prefix="$2" inner status marker
+  inner="$(inner_script "$s" "$prefix")"
+  rm -f "$s/setup.txt" "$s/tmp/setup.txt"
+  status=0
+  unshare --user --map-root-user --mount --net --pid --fork --kill-child \
+    /usr/bin/env -i /bin/bash --noprofile --norc "$inner" --version \
+    >"$s/version.txt" 2>&1 || status=$?
+  printf 'exit_status=%s\n' "$status" >>"$s/version.txt"
+  if marker="$(setup_marker "$s")" && [ "$(head -n 1 "$marker")" != ok ]; then
+    die "$s: setup failed ($(setup_reason "$s"))"
+  fi
+  if [ "$status" -ne 0 ] && grep -q 'capture: setup failed:' "$s/version.txt"; then
+    die "$s: $(grep -m 1 'capture: setup failed:' "$s/version.txt")"
+  fi
+  return "$status"
+}
+
+# raw_analysis <scenario dir> <label> <width>: what the byte stream carried.
+raw_analysis() {
+  local s="$1" label="$2" width="$3"
+  python3 -I "$REPO_DIR/scripts/capture-analysis" raw "$s/raw-$width.bin" >"$s/raw-$label.json"
+}
+
+# process_tree <scenario dir> <label>: the generation's processes, from the host,
+# filtered to the pane's descendants. A pane that already exited has no
+# descendants and records an empty tree.
+process_tree() {
+  local s="$1" label="$2" root_pid
+  root_pid="$(pane_pid)"
+  if [ -z "$root_pid" ]; then
+    printf '{"root_pid": null, "count": 0, "processes": [], "note": "the pane had already exited"}\n' \
+      >"$s/processes-$label.json"
+    return 0
+  fi
+  python3 -I "$REPO_DIR/scripts/capture-analysis" procs "$root_pid" >"$s/processes-$label.json"
+}
+
+# assert_no_service <scenario dir> <label>: no shared `serve --service` exists in
+# the generation's tree.
+assert_no_service() {
+  local s="$1" label="$2"
+  if python3 -I "$REPO_DIR/scripts/capture-analysis" check-no-service "$s/processes-$label.json" >/dev/null; then
+    return 0
+  fi
+  echo "capture: a \`serve --service\` process exists in $s (see processes-$label.json)" >&2
+  FAILURES+=("$s: serve --service present ($label)")
+  return 1
+}
+
+write_meta() {
+  local s="$1" release="$2" width="$3" name="$4"
+  shift 4
+  python3 -I "$REPO_DIR/scripts/capture-analysis" meta \
+    --dir "$s" --release "$release" --width "$width" --scenario "$name" "$@" >"$s/meta.json"
+}
+
+# --- scenarios -------------------------------------------------------------------
+
+# collect_evidence <scenario dir> <evidence dir> <scenario name>: replaces the
+# committed evidence with what this run wrote. A record the scenario promises
+# must exist: a half-empty directory would hide the defect that produced it.
+collect_evidence() {
+  local s="$1" evidence="$2" name="$3" f
+  for f in meta.json network.txt processes-final.json; do
+    [ -f "$s/$f" ] || die "$s: the scenario wrote no $f"
+  done
+  [ -f "$s/tmp/env-names.txt" ] || die "$s: the scenario wrote no env-names.txt"
+  if [ "$name" != version ]; then
+    compgen -G "$s/screen-*.txt" >/dev/null || die "$s: the scenario wrote no screen"
+    compgen -G "$s/raw-*.json" >/dev/null || die "$s: the scenario wrote no raw analysis"
+  fi
+  rm -rf "$evidence"
+  mkdir -p "$evidence"
+  for f in "$s"/screen-*.txt "$s"/raw-*.json "$s"/processes-*.json \
+    "$s/meta.json" "$s/version.txt" "$s/tmp/env-names.txt" "$s/network.txt" \
+    "$s/stub/requests.jsonl" "$s/config/opencode/opencode.json"; do
+    [ -e "$f" ] || continue
+    cp "$f" "$evidence"/ || die "cannot copy $f to $evidence"
+  done
+}
+
+# run_scenario <release> <width> <scenario>: prepares the scenario, runs it and
+# keeps its evidence.
+run_scenario() {
+  local release="$1" width="$2" name="$3"
+  if [ -n "$ONLY" ] && ! printf '%s/%s' "$release" "$name" | grep -Eq -- "$ONLY"; then
+    return 0
+  fi
+  local prefix stub script
+  prefix="$(prefix_dir "$release")"
+  script="$(scenario_script "$name")"
+  log "$release $width $name"
+  prepare_scn "$release" "$width" "$name" "$script" "$(scenario_mode "$name")" >/dev/null
+  local s inner
+  s="$(scn_dir "$release" "$width" "$name")"
+  inner="$(inner_script "$s" "$prefix")"
+  scenario_drive "$name" "$s" "$width" "$inner" "$release" "$prefix"
+  # Every scenario ends with one more tree and the shared-daemon check, so the
+  # claim that no scenario starts `serve --service` covers all of them.
+  process_tree "$s" final
+  assert_no_service "$s" final || true
+  stop_pty
+  local evidence
+  evidence="$(evidence_dir "$release" "$width" "$name")"
+  collect_evidence "$s" "$evidence" "$name"
+}
+
+scenario_mode() {
+  case "$1" in
+    first-start | release-highlights) printf 'no-provider' ;;
+    permission | question) printf 'ask' ;;
+    *) printf 'provider' ;;
+  esac
+}
+
+scenario_script() {
+  case "$1" in
+    turn | working | after-turn)
+      printf '%s\n' '[{"text": "capture title", "unless_tool": "shell"}, {"text": "capture reply", "delay": 3, "when_tool": "shell"}]'
+      ;;
+    permission)
+      printf '%s\n' '[{"text": "capture title", "unless_tool": "shell"}, {"tool": "shell", "args": {"command": "echo capture-tool"}}]'
+      ;;
+    question)
+      printf '%s\n' '[{"text": "capture title", "unless_tool": "question"}, {"tool": "question", "args": {"questions": [{"header": "Capture", "question": "Which capture case?", "options": [{"label": "First case", "description": "ask the first question"}, {"label": "Second case", "description": "ask the second question"}]}]}}]'
+      ;;
+    release-highlights)
+      printf '%s\n' '[{"text": "capture reply"}]'
+      ;;
+    session-*)
+      printf '%s\n' '[{"text": "capture title", "unless_tool": "shell"}, {"text": "capture reply", "when_tool": "shell"}]'
+      ;;
+    *)
+      printf '%s\n' '[{"text": "capture reply"}]'
+      ;;
+  esac
+}
+
+# scenario_drive <name> <scenario dir> <width> <inner> <release> <prefix>
+scenario_drive() {
+  local name="$1" s="$2" width="$3" inner="$4" release="$5" prefix="$6"
+  case "$name" in
+    version)
+      version_stdout "$s" "$prefix" || true
+      write_meta "$s" "$release" "$width" "$name" --field strategy=version
+      ;;
+    first-start)
+      launch "$s" "$width" "$inner" --standalone
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      screen_snapshot "$s" first-start
+      process_tree "$s" first-start
+      assert_no_service "$s" first-start || true
+      raw_analysis "$s" first-start "$width"
+      write_meta "$s" "$release" "$width" "$name" --field strategy=launch
+      ;;
+    idle)
+      launch "$s" "$width" "$inner" --standalone
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      screen_snapshot "$s" idle
+      process_tree "$s" idle
+      assert_no_service "$s" idle || true
+      raw_analysis "$s" idle "$width"
+      write_meta "$s" "$release" "$width" "$name" --field strategy=launch
+      ;;
+    working | turn)
+      launch "$s" "$width" "$inner" --standalone
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      screen_snapshot "$s" idle
+      pty_type 'say something'
+      pty_enter
+      wait_requests "$s" 1 "$WAIT" || true
+      screen_snapshot "$s" working
+      process_tree "$s" working
+      wait_requests "$s" 2 "$WAIT" || true
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      screen_snapshot "$s" after
+      process_tree "$s" after
+      assert_no_service "$s" after || true
+      raw_analysis "$s" turn "$width"
+      write_meta "$s" "$release" "$width" "$name" --field strategy=turn
+      ;;
+    after-turn)
+      launch "$s" "$width" "$inner" --standalone
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      pty_type 'say something'
+      pty_enter
+      wait_requests "$s" 2 "$WAIT" || true
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      screen_snapshot "$s" after
+      raw_analysis "$s" after "$width"
+      write_meta "$s" "$release" "$width" "$name" --field strategy=turn
+      ;;
+    permission)
+      launch "$s" "$width" "$inner" --standalone
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      pty_type 'run a command'
+      pty_enter
+      if ! wait_screen 'Permission required|Allow once|allow|deny' "$WAIT"; then
+        log "$release $width permission: no permission dialog appeared"
+        FAILURES+=("$release/$width/permission: no dialog")
+      fi
+      screen_snapshot "$s" permission
+      process_tree "$s" permission
+      assert_no_service "$s" permission || true
+      raw_analysis "$s" permission "$width"
+      write_meta "$s" "$release" "$width" "$name" --field strategy=tool-ask
+      ;;
+    question)
+      launch "$s" "$width" "$inner" --standalone
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      pty_type 'ask me'
+      pty_enter
+      # The question tool can ask in a dialog or answer in the transcript; the
+      # first frame that names the asked question is committed beside the
+      # settled one, so either shape is evidence. `Questions` is the form's
+      # heading, which stays intact at width 20 where the prompt wraps.
+      if wait_screen 'Questions|Which capture case|Asked 1' 30; then
+        screen_snapshot "$s" question
+      fi
+      settle 3 "$WAIT" || true
+      screen_snapshot "$s" asked
+      process_tree "$s" asked
+      raw_analysis "$s" question "$width"
+      write_meta "$s" "$release" "$width" "$name" --field strategy=tool-question
+      ;;
+    release-highlights)
+      # The TUI opens its release highlights once after an update: it needs a
+      # recorded `seen` version older than the one it runs (packages/tui/src/
+      # util/highlights.ts, decide()). An installation that already ran an older
+      # release has exactly that record, so the scenario writes it.
+      local seen
+      seen="$(release_field '' old_release)"
+      if [ "$release" = "$seen" ]; then seen="2.0.0"; fi
+      mkdir -p "$s/state/opencode/latest/tui"
+      printf '{"seen": "%s"}\n' "$seen" >"$s/state/opencode/latest/tui/highlights.json"
+      launch "$s" "$width" "$inner" --standalone
+      if ! wait_screen "What's" 60; then
+        log "$release $width release-highlights: no highlights dialog appeared"
+        FAILURES+=("$release/$width/release-highlights: no dialog")
+      fi
+      screen_snapshot "$s" highlights
+      process_tree "$s" highlights
+      assert_no_service "$s" highlights || true
+      raw_analysis "$s" highlights "$width"
+      pty_enter
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      screen_snapshot "$s" dismissed
+      write_meta "$s" "$release" "$width" "$name" --field strategy=release-highlights --field seen="$seen"
+      ;;
+    new-session)
+      launch "$s" "$width" "$inner" --standalone
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      screen_snapshot "$s" idle
+      pty_type '/new'
+      settle 1 "$WAIT" || true
+      screen_snapshot "$s" palette
+      pty_enter
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      screen_snapshot "$s" after
+      raw_analysis "$s" new-session "$width"
+      write_meta "$s" "$release" "$width" "$name" --field strategy=command-new
+      ;;
+    exit)
+      launch "$s" "$width" "$inner" --standalone
+      sleep "$WARMUP"
+      settle 2 "$WAIT" || true
+      pty_keys C-c
+      settle 1 "$WAIT" || true
+      pty_keys C-c
+      sleep 2
+      screen_snapshot "$s" exit
+      raw_analysis "$s" exit "$width"
+      write_meta "$s" "$release" "$width" "$name" --field strategy=exit
+      ;;
+    session-create | session-resume | session-unhyphenated | session-bare-create | session-bare-resume)
+      drive_session "$name" "$s" "$width" "$inner" "$release"
+      ;;
+    *)
+      die "unknown scenario $name"
+      ;;
+  esac
+}
+
+# session_id <name>: the session id that scenario launches with. The `ses_`
+# shapes are what the core feature `assigned-reference-prefix-v1` generates (0.46
+# and later); a bare UUID is what a v0.44.0 core generates for `assigned`.
+session_id() {
+  case "$1" in
+    session-create | session-resume) printf '%s' "$SESSION_HYPHEN" ;;
+    session-unhyphenated) printf '%s' "$SESSION_PLAIN" ;;
+    session-bare-create | session-bare-resume) printf '%s' "$SESSION_BARE" ;;
+    *) printf '' ;;
+  esac
+}
+
+# session_strategy <name>: the id shape a scenario records in its meta, beside
+# the launch phase (`create` or `resume`).
+session_strategy() {
+  case "$1" in
+    session-bare-create | session-bare-resume) printf 'bare' ;;
+    *) printf 'ses-prefixed' ;;
+  esac
+}
+
+# session_first_launch_only <name>: scenarios that stop after the first launch.
+session_first_launch_only() {
+  case "$1" in
+    session-create | session-bare-create) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# drive_session <name> <scenario dir> <width> <inner> <release>: launches with an
+# assigned session id, runs a turn, then relaunches with the same id for the
+# resume and the unhyphenated scenarios.
+drive_session() {
+  local name="$1" s="$2" width="$3" inner="$4" release="$5"
+  local id
+  id="$(session_id "$name")"
+  launch "$s" "$width" "$inner" --standalone --session "$id"
+  sleep "$WARMUP"
+  settle 2 "$WAIT" || true
+  pty_type 'first turn'
+  pty_enter
+  wait_requests "$s" 2 "$WAIT" || true
+  settle 2 "$WAIT" || true
+  screen_snapshot "$s" create
+  process_tree "$s" create
+  assert_no_service "$s" create || true
+  raw_analysis "$s" create "$width"
+  write_meta "$s" "$release" "$width" "$name" --field strategy="$(session_strategy "$name")-create" --field session="$id" \
+    --field db_sessions="$(session_rows "$s")"
+  if session_first_launch_only "$name"; then
+    return 0
+  fi
+  stop_pty
+  launch "$s" "$width" "$inner" --standalone --session "$id"
+  settle 3 "$WAIT" || true
+  pty_type 'second turn'
+  pty_enter
+  wait_requests "$s" 4 "$WAIT" || true
+  settle 2 "$WAIT" || true
+  screen_snapshot "$s" resume
+  process_tree "$s" resume
+  assert_no_service "$s" resume || true
+  raw_analysis "$s" resume "$width"
+  write_meta "$s" "$release" "$width" "$name" --field strategy="$(session_strategy "$name")-resume" --field session="$id" \
+    --field db_sessions="$(session_rows "$s")"
+}
+
+# session_rows <scenario dir>: the session ids and titles the private database
+# holds after the run, as `id title;` pairs. Empty when sqlite3 is unavailable.
+session_rows() {
+  local s="$1" db="$s/data/opencode/opencode.db"
+  if ! command -v sqlite3 >/dev/null 2>&1 || [ ! -s "$db" ]; then
+    printf ''
+    return 0
+  fi
+  sqlite3 "$db" "select id || ' ' || coalesce(title, '') from session_v2;" 2>/dev/null |
+    tr '\n' ';' || true
+}
+
+# --- corpus and lock -------------------------------------------------------------
+
+# corpus_screen <release> <width> <scenario> <label> <expect>: commits one
+# captured screen as a detection corpus case.
+corpus_screen() {
+  local release="$1" width="$2" name="$3" label="$4" expect="$5"
+  local source screen
+  source="$(evidence_dir "$release" "$width" "$name")/screen-$label.txt"
+  if [ ! -s "$source" ]; then
+    log "corpus: no screen $source"
+    FAILURES+=("corpus: missing $source")
+    return 1
+  fi
+  screen="$name-$release-$width.txt"
+  mkdir -p "$OUT/corpus/screens"
+  cp "$source" "$OUT/corpus/screens/$screen"
+  printf '[[case]]\nscreen = "%s"\nwidth = %s\nexpect = "%s"\n\n' "$screen" "$width" "$expect" \
+    >>"$ROOT/.cases.partial"
+}
+
+corpus_cases() {
+  local partial="$ROOT/.cases.partial"
+  : >"$partial"
+  rm -rf "$OUT/corpus/screens"
+  local release
+  for release in $RELEASES; do
+    corpus_screen "$release" 20 idle idle idle || true
+    corpus_screen "$release" 60 idle idle idle || true
+    corpus_screen "$release" 100 idle idle idle || true
+    corpus_screen "$release" 20 after-turn after idle || true
+    corpus_screen "$release" 60 after-turn after idle || true
+    corpus_screen "$release" 100 after-turn after idle || true
+    corpus_screen "$release" 100 session-resume resume idle || true
+    for width in 20 60 100; do corpus_screen "$release" "$width" working working working || true; done
+    for width in 20 60 100; do corpus_screen "$release" "$width" permission permission blocked || true; done
+    for width in 20 60 100; do corpus_screen "$release" "$width" question question blocked || true; done
+    for width in 20 60 100; do corpus_screen "$release" "$width" release-highlights highlights blocked || true; done
+  done
+  {
+    printf '# Detection corpus of the OpenCode runtime plugin.\n'
+    printf '#\n'
+    printf '# Every case replays one committed screen at the width it was captured at\n'
+    printf '# and names the activity the detector must report for it. The screens are\n'
+    printf '# the captured output of the releases in `compat/RELEASE`, written by\n'
+    printf '# `scripts/capture`; `screen` names the file below `screens/`.\n\n'
+    cat "$partial"
+  } >"$OUT/corpus/cases.toml"
+  rm -f "$partial"
+}
+
+write_lock() {
+  python3 -I "$REPO_DIR/scripts/capture-analysis" lock \
+    --repo "$REPO_DIR" --out "$OUT" --releases "$RELEASES" \
+    --widths "$WIDTHS" --root "$ROOT" >"$OUT/compat/compatibility-lock.json"
+}
+
+# --- main ------------------------------------------------------------------------
+
+main() {
+  parse_args "$@"
+  if [ -n "$EMIT_SCN" ]; then
+    inner_script "$EMIT_SCN" "$EMIT_PREFIX" /dev/stdout
+    return 0
+  fi
+  require_tools
+  mkdir -p "$ROOT" "$OUT/compat/capture" "$OUT/corpus"
+  export TMPDIR="$ROOT/tmp"
+  mkdir -p "$TMPDIR"
+  RELEASES="$(release_field '' release) $(release_field '' old_release)"
+  if ((CORPUS_ONLY)); then
+    corpus_cases
+    write_lock
+    python3 -I "$REPO_DIR/scripts/capture-analysis" redact --root "$ROOT" --out "$OUT" \
+      >"$ROOT/redact.json"
+    log "corpus and lock re-derived from the evidence in $OUT"
+    return 0
+  fi
+  local release
+  for release in $RELEASES; do
+    install_upstream "$release"
+    local width
+    for width in $WIDTHS; do
+      run_scenario "$release" "$width" version
+      run_scenario "$release" "$width" first-start
+      run_scenario "$release" "$width" idle
+      run_scenario "$release" "$width" working
+      run_scenario "$release" "$width" after-turn
+      run_scenario "$release" "$width" permission
+      run_scenario "$release" "$width" question
+      run_scenario "$release" "$width" release-highlights
+      run_scenario "$release" "$width" new-session
+      run_scenario "$release" "$width" exit
+      run_scenario "$release" "$width" session-create
+      run_scenario "$release" "$width" session-resume
+      run_scenario "$release" "$width" session-unhyphenated
+      run_scenario "$release" "$width" session-bare-create
+      run_scenario "$release" "$width" session-bare-resume
+    done
+  done
+  if [ -z "$ONLY" ]; then
+    corpus_cases
+    write_lock
+  fi
+  python3 -I "$REPO_DIR/scripts/capture-analysis" redact --root "$ROOT" --out "$OUT" \
+    >"$ROOT/redact.json"
+  if ((${#FAILURES[@]})); then
+    printf 'capture: %d failure(s):\n' "${#FAILURES[@]}" >&2
+    printf '  %s\n' "${FAILURES[@]}" >&2
+    exit 1
+  fi
+  log "done: evidence in $OUT/compat/capture, corpus in $OUT/corpus"
+}
+
+main "$@"

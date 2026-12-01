@@ -1,0 +1,14 @@
+# Local check artefacts (see "Local checks" in README.md). The CI builds these
+# directories on every run instead of checking them in.
+upstream-bin/
+build-one/
+build-two/
+dist/
+release-dir/
+# Capture scratch (scripts/capture --root, default below the repository). The
+# committed evidence lives in compat/capture and corpus/.
+.capture/
+
+# Python bytecode caches from running the analyzers.
+__pycache__/
+*.pyc

@@ -1,0 +1,59 @@
+# Runtime descriptor of the OpenCode runtime package.
+#
+# The package runs `opencode --standalone`: a private server inside the session
+# instead of the shared background service. `package/detect.toml` classifies the
+# screens the capture kit committed under `corpus/`, and `compat/RELEASE` pins
+# the upstream release this descriptor is verified against.
+#
+# The visual-studio features the OpenCode package needs from core 0.46
+# (`placement-owned-helper-v1` for the detached `opencode-pty` daemon and
+# `assigned-reference-prefix-v1` for the `ses_` reference) are declared in the
+# package release of slice 4, once the core release that carries them exists.
+# Until then no native reference is declared and resume is unsupported, because
+# OpenCode accepts only ids that start with `ses` and this core generates a bare
+# UUID (evidence: `compat/capture/*/*/session-bare-create`).
+
+schema = 1
+id = "pohunek.runtime.opencode"
+version = "0.1.0"
+runtime_api = 1
+requires = ["launch-env-v1"]
+
+[runtime]
+id = "opencode"
+name = "OpenCode"
+program = "opencode"
+args = ["--standalone"]
+detect_manifest = "detect.toml"
+prompt_arg = false
+# `opencode --version` prints `opencode v<release>`; the range contains the
+# lock in `compat/RELEASE` (2.4.3) and the older release the corpus covers
+# (2.2.5).
+version_probe = { parser = "semver-line-v1", line = "opencode v{version}", args = ["--version"], min = "2.2.5", below = "3.0.0" }
+
+[input]
+# The TUI enables bracketed paste (DEC mode 2004), so typed input is sent as a
+# paste and Enter follows it after the submit delay.
+bracketed_paste = true
+submit_delay_ms = 150
+text_policy = "unrestricted"
+
+[resume]
+# OpenCode itself requires the `ses` prefix (`Expected a string starting with
+# "ses"` for a bare id, see `compat/capture/*/session-bare-create`), and a
+# v0.44.0 core generates a bare UUID for `assigned`. Resume returns in slice 4
+# with the 0.46 `assigned-reference-prefix-v1` feature and its `ses_` prefix.
+supported = false
+
+[fork]
+supported = false
+
+[native_reference]
+# A v0.44.0 core passes a bare UUID, which OpenCode refuses; declaring `none`
+# keeps the descriptor honest about the tag it is verified against.
+strategy = "none"
+
+[launch_env]
+# The first screen is drawn from the bundled catalog; the update check would
+# reach the network before it and is never wanted inside a session.
+OPENCODE_DISABLE_AUTOUPDATE = "1"

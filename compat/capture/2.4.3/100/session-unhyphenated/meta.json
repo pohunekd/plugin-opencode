@@ -1,0 +1,39 @@
+{
+  "fields": {
+    "db_sessions": "ses_a000000000004000800000000000000b capture title;",
+    "session": "ses_a000000000004000800000000000000b",
+    "strategy": "ses-prefixed-resume"
+  },
+  "processes": [
+    "processes-create.json",
+    "processes-resume.json"
+  ],
+  "raw": [
+    "raw-create.json",
+    "raw-resume.json"
+  ],
+  "release": "2.4.3",
+  "requests": [
+    {
+      "kind": "text",
+      "reply": 0,
+      "tools": 0
+    },
+    {
+      "kind": "text",
+      "reply": 1,
+      "tools": 12
+    },
+    {
+      "kind": "text",
+      "reply": 1,
+      "tools": 12
+    }
+  ],
+  "scenario": "session-unhyphenated",
+  "screens": [
+    "screen-create.txt",
+    "screen-resume.txt"
+  ],
+  "width": 100
+}

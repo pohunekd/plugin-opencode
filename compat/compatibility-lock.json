@@ -1,0 +1,1304 @@
+{
+  "captured": {
+    "at": "2026-12-01T16:39:17Z",
+    "cases": 38,
+    "evidence_dir": "compat/capture",
+    "screens_dir": "corpus/screens",
+    "widths": [
+      20,
+      60,
+      100
+    ]
+  },
+  "isolation": {
+    "entry": "the pane runs /usr/bin/env -i /bin/bash --noprofile --norc, so neither the caller's environment nor a shell startup file reaches it",
+    "environment": "HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, XDG_STATE_HOME, XDG_RUNTIME_DIR, TMPDIR, OPENCODE_DISABLE_AUTOUPDATE, TERM, LANG, USER, LOGNAME and PATH only; a further name fails the scenario",
+    "environment_names": [
+      "HOME",
+      "LANG",
+      "LOGNAME",
+      "OPENCODE_DISABLE_AUTOUPDATE",
+      "PATH",
+      "TERM",
+      "TMPDIR",
+      "USER",
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "XDG_DATA_HOME",
+      "XDG_RUNTIME_DIR",
+      "XDG_STATE_HOME"
+    ],
+    "masked": [
+      "/home",
+      "/run/user",
+      "/opt"
+    ],
+    "model": "scripts/model-stub on 127.0.0.1 with a placeholder key",
+    "namespaces": [
+      "user",
+      "mount",
+      "network",
+      "pid"
+    ],
+    "network": "loopback only",
+    "network_probe": {
+      "results": [
+        "unreachable"
+      ],
+      "target": "1.1.1.1:443"
+    },
+    "paths": "a private tmpfs at /tmp holds the workspace (/tmp/capture/ws), the CLI (/tmp/capture/bin), the stub, the status files (/tmp/capture/status) and the HOME and XDG roots; the scenario and the CLI are bound into it before /home, /run/user and /opt are masked, so a scratch root below /home binds too and no captured screen or process argument shows the host layout",
+    "setup": "a failing loopback probe, /proc, /tmp or bind mount, or a missing prerequisite, ends the scenario with capture: setup failed: <step> and a non-zero exit, and the run exits non-zero",
+    "updates": "OPENCODE_DISABLE_AUTOUPDATE=1"
+  },
+  "releases": {
+    "2.2.5": {
+      "binary_sha256": "8d060e1d2fbb9bb44cf09ae6ed1f3f6a7cff070b5227e2f90970132b23a92050",
+      "cli": "@opencode/cli",
+      "cli_integrity": "sha512-sJAwrwuVa5b+pA3O1UOiSDcC9DgdPVmtkWv6aF6q3+rOiOTCqrE41tkz1kyyE2O8BYPs4eOvBuzkQ6oEm8w5Mw==",
+      "package": "@opencode/cli-linux-x64",
+      "package_integrity": "sha512-BkHAfTqNsg/qphyHNrnH+DGkOxZsGjamNpM5DvwoEvz7ZAPNw8mEbMXGTCDOAH+/+40Eqeie6KNZBZZQwPCjaA==",
+      "scenarios": {
+        "after-turn": {
+          "100": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt"
+            ]
+          }
+        },
+        "exit": {
+          "100": {
+            "fields": {
+              "strategy": "exit"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-exit.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "exit"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-exit.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "exit"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-exit.txt"
+            ]
+          }
+        },
+        "first-start": {
+          "100": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-first-start.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-first-start.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-first-start.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-first-start.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-first-start.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-first-start.txt"
+            ]
+          }
+        },
+        "idle": {
+          "100": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-idle.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-idle.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-idle.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-idle.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-idle.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-idle.txt"
+            ]
+          }
+        },
+        "new-session": {
+          "100": {
+            "fields": {
+              "strategy": "command-new"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-palette.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "command-new"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-palette.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "command-new"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-palette.txt"
+            ]
+          }
+        },
+        "permission": {
+          "100": {
+            "fields": {
+              "strategy": "tool-ask"
+            },
+            "processes": [
+              "processes-permission.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-permission.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "tool-ask"
+            },
+            "processes": [
+              "processes-permission.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-permission.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "tool-ask"
+            },
+            "processes": [
+              "processes-permission.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-permission.txt"
+            ]
+          }
+        },
+        "question": {
+          "100": {
+            "fields": {
+              "strategy": "tool-question"
+            },
+            "processes": [
+              "processes-asked.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-asked.txt",
+              "screen-question.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "tool-question"
+            },
+            "processes": [
+              "processes-asked.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-asked.txt",
+              "screen-question.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "tool-question"
+            },
+            "processes": [
+              "processes-asked.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-asked.txt",
+              "screen-question.txt"
+            ]
+          }
+        },
+        "release-highlights": {
+          "100": {
+            "fields": {
+              "seen": "2.0.0",
+              "strategy": "release-highlights"
+            },
+            "processes": [
+              "processes-highlights.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-dismissed.txt",
+              "screen-highlights.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "seen": "2.0.0",
+              "strategy": "release-highlights"
+            },
+            "processes": [
+              "processes-highlights.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-dismissed.txt",
+              "screen-highlights.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "seen": "2.0.0",
+              "strategy": "release-highlights"
+            },
+            "processes": [
+              "processes-highlights.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-dismissed.txt",
+              "screen-highlights.txt"
+            ]
+          }
+        },
+        "session-bare-create": {
+          "100": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt"
+            ]
+          }
+        },
+        "session-bare-resume": {
+          "100": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          }
+        },
+        "session-create": {
+          "100": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-create.txt"
+            ]
+          }
+        },
+        "session-resume": {
+          "100": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          }
+        },
+        "session-unhyphenated": {
+          "100": {
+            "fields": {
+              "db_sessions": "ses_a000000000004000800000000000000b capture title;",
+              "session": "ses_a000000000004000800000000000000b",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "ses_a000000000004000800000000000000b capture title;",
+              "session": "ses_a000000000004000800000000000000b",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "ses_a000000000004000800000000000000b capture title;",
+              "session": "ses_a000000000004000800000000000000b",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          }
+        },
+        "version": {
+          "100": {
+            "fields": {
+              "strategy": "version"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": []
+          },
+          "20": {
+            "fields": {
+              "strategy": "version"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": []
+          },
+          "60": {
+            "fields": {
+              "strategy": "version"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": []
+          }
+        },
+        "working": {
+          "100": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [
+              "processes-after.json",
+              "processes-working.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-working.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [
+              "processes-after.json",
+              "processes-working.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-working.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [
+              "processes-after.json",
+              "processes-working.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-working.txt"
+            ]
+          }
+        }
+      },
+      "version": "2.2.5"
+    },
+    "2.4.3": {
+      "binary_sha256": "a96b460eb050b92ae49ab6598d6652790870c8e211c325ad907f89ebd54ea184",
+      "cli": "@opencode/cli",
+      "cli_integrity": "sha512-W3QV1pej7QGMHGO39GtX43gu1SQj/SkEL/ZSU8ErpqA4UFDZ+llA1Ah55LldHHDyeJvmi1rFlJ+XBFs0Byi0Yg==",
+      "package": "@opencode/cli-linux-x64",
+      "package_integrity": "sha512-omqmwxOaacxdw7hsHRZ2d7MX6ivX0iUUBX3WxUIrCXwcliFW9xcnkj86Mn+Cd4PMnc1ACqMKDcOJKjVEIO8NaA==",
+      "scenarios": {
+        "after-turn": {
+          "100": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt"
+            ]
+          }
+        },
+        "exit": {
+          "100": {
+            "fields": {
+              "strategy": "exit"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-exit.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "exit"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-exit.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "exit"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-exit.txt"
+            ]
+          }
+        },
+        "first-start": {
+          "100": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-first-start.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-first-start.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-first-start.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-first-start.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-first-start.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-first-start.txt"
+            ]
+          }
+        },
+        "idle": {
+          "100": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-idle.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-idle.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-idle.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-idle.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "launch"
+            },
+            "processes": [
+              "processes-idle.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-idle.txt"
+            ]
+          }
+        },
+        "new-session": {
+          "100": {
+            "fields": {
+              "strategy": "command-new"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-palette.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "command-new"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-palette.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "command-new"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-palette.txt"
+            ]
+          }
+        },
+        "permission": {
+          "100": {
+            "fields": {
+              "strategy": "tool-ask"
+            },
+            "processes": [
+              "processes-permission.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-permission.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "tool-ask"
+            },
+            "processes": [
+              "processes-permission.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-permission.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "tool-ask"
+            },
+            "processes": [
+              "processes-permission.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-permission.txt"
+            ]
+          }
+        },
+        "question": {
+          "100": {
+            "fields": {
+              "strategy": "tool-question"
+            },
+            "processes": [
+              "processes-asked.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-asked.txt",
+              "screen-question.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "tool-question"
+            },
+            "processes": [
+              "processes-asked.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-asked.txt",
+              "screen-question.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "tool-question"
+            },
+            "processes": [
+              "processes-asked.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-asked.txt",
+              "screen-question.txt"
+            ]
+          }
+        },
+        "release-highlights": {
+          "100": {
+            "fields": {
+              "seen": "2.2.5",
+              "strategy": "release-highlights"
+            },
+            "processes": [
+              "processes-highlights.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-dismissed.txt",
+              "screen-highlights.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "seen": "2.2.5",
+              "strategy": "release-highlights"
+            },
+            "processes": [
+              "processes-highlights.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-dismissed.txt",
+              "screen-highlights.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "seen": "2.2.5",
+              "strategy": "release-highlights"
+            },
+            "processes": [
+              "processes-highlights.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-dismissed.txt",
+              "screen-highlights.txt"
+            ]
+          }
+        },
+        "session-bare-create": {
+          "100": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt"
+            ]
+          }
+        },
+        "session-bare-resume": {
+          "100": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          }
+        },
+        "session-create": {
+          "100": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-create.txt"
+            ]
+          }
+        },
+        "session-resume": {
+          "100": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          }
+        },
+        "session-unhyphenated": {
+          "100": {
+            "fields": {
+              "db_sessions": "ses_a000000000004000800000000000000b capture title;",
+              "session": "ses_a000000000004000800000000000000b",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "ses_a000000000004000800000000000000b capture title;",
+              "session": "ses_a000000000004000800000000000000b",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "ses_a000000000004000800000000000000b capture title;",
+              "session": "ses_a000000000004000800000000000000b",
+              "strategy": "ses-prefixed-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 3,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          }
+        },
+        "version": {
+          "100": {
+            "fields": {
+              "strategy": "version"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": []
+          },
+          "20": {
+            "fields": {
+              "strategy": "version"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": []
+          },
+          "60": {
+            "fields": {
+              "strategy": "version"
+            },
+            "processes": [],
+            "requests": 0,
+            "screens": []
+          }
+        },
+        "working": {
+          "100": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [
+              "processes-after.json",
+              "processes-working.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-working.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [
+              "processes-after.json",
+              "processes-working.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-working.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "strategy": "turn"
+            },
+            "processes": [
+              "processes-after.json",
+              "processes-working.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-after.txt",
+              "screen-idle.txt",
+              "screen-working.txt"
+            ]
+          }
+        }
+      },
+      "version": "2.4.3"
+    }
+  },
+  "supported": {
+    "below": "3.0.0",
+    "min": "2.2.5"
+  }
+}

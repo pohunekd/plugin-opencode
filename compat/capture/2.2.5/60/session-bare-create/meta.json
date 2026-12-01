@@ -1,0 +1,20 @@
+{
+  "fields": {
+    "db_sessions": "",
+    "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+    "strategy": "bare-create"
+  },
+  "processes": [
+    "processes-create.json"
+  ],
+  "raw": [
+    "raw-create.json"
+  ],
+  "release": "2.2.5",
+  "requests": [],
+  "scenario": "session-bare-create",
+  "screens": [
+    "screen-create.txt"
+  ],
+  "width": 60
+}

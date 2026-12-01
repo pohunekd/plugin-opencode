@@ -1,0 +1,32 @@
+{
+  "fields": {
+    "strategy": "turn"
+  },
+  "processes": [
+    "processes-after.json",
+    "processes-working.json"
+  ],
+  "raw": [
+    "raw-turn.json"
+  ],
+  "release": "2.2.5",
+  "requests": [
+    {
+      "kind": "text",
+      "reply": 0,
+      "tools": 0
+    },
+    {
+      "kind": "text",
+      "reply": 1,
+      "tools": 12
+    }
+  ],
+  "scenario": "working",
+  "screens": [
+    "screen-after.txt",
+    "screen-idle.txt",
+    "screen-working.txt"
+  ],
+  "width": 60
+}
