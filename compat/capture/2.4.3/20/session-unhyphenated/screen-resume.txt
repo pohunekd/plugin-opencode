@@ -6,17 +6,17 @@
 
     capture reply
 
-    Build · 44ms ·
-    1250.0 tok/s
+    Build · 49ms ·
+    1000.0 tok/s
 
+ ┃
+ ┃  second turn
+ ┃
 
+    capture reply
 
-
-
-
-
-
-
+    Build · 35ms ·
+    1000.0 tok/s
 
 
 
@@ -34,7 +34,7 @@
  ┃
  ┃
  ┃
- ┃ stub-model (un…
+ ┃ Stub model
  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
- /…/session…/ws  15
+ /…/capt…/ws:main
 

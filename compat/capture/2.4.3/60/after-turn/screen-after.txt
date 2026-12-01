@@ -6,7 +6,7 @@
 
      capture reply
 
-     Build · Stub model · 3.0s · 1000.0 tok/s
+     Build · Stub model · 3.0s · 1666.7 tok/s
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · Stub model Stub
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/2.4.3/60/after-turn/ws:main  15 (0%)  ctrl+p commands
+  /tmp/capture/ws:main            15 (0%)  ctrl+p commands
 

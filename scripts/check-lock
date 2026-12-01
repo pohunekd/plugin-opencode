@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Checks that the version range in the descriptor, the range in the upstream
+lock and the range the compatibility lock records are the same, and that every
+release the lock claims is a release the corpus was captured from.
+
+Run from the repository root: `scripts/check-lock`. Exits 1 with the difference.
+"""
+
+import json
+import pathlib
+import re
+import sys
+
+
+def release_field(text, key):
+    for line in text.splitlines():
+        cooked = line.split("#", 1)[0].strip()
+        if cooked.startswith(f"{key}="):
+            return cooked.split("=", 1)[1].strip()
+    return None
+
+
+def descriptor_range(text):
+    # The value is a one-line table whose `line` field itself carries braces
+    # (`opencode v{version}`), so the range is read from the rest of that line
+    # rather than from a brace match.
+    start = text.find("version_probe")
+    if start < 0:
+        return None, None
+    end = text.find("\n", start)
+    body = text[start : end if end >= 0 else len(text)]
+    min_version = re.search(r'min\s*=\s*"([^"]+)"', body)
+    below = re.search(r'below\s*=\s*"([^"]+)"', body)
+    return (
+        min_version.group(1) if min_version else None,
+        below.group(1) if below else None,
+    )
+
+
+def main():
+    repo = pathlib.Path(__file__).resolve().parent.parent
+    release_text = (repo / "compat" / "RELEASE").read_text(encoding="utf-8")
+    descriptor_text = (repo / "package" / "runtime.toml").read_text(encoding="utf-8")
+    lock = json.loads((repo / "compat" / "compatibility-lock.json").read_text(encoding="utf-8"))
+
+    problems = []
+
+    declared_min, declared_below = descriptor_range(descriptor_text)
+    locked_min = release_field(release_text, "supported_min")
+    locked_below = release_field(release_text, "supported_below")
+    recorded = lock.get("supported", {})
+
+    if declared_min is None or declared_below is None:
+        problems.append("package/runtime.toml declares no version_probe range")
+    if (declared_min, declared_below) != (locked_min, locked_below):
+        problems.append(
+            "descriptor range "
+            f"{declared_min}..{declared_below} differs from compat/RELEASE "
+            f"{locked_min}..{locked_below}"
+        )
+    if recorded.get("min") != locked_min or recorded.get("below") != locked_below:
+        problems.append(
+            "compat/compatibility-lock.json records "
+            f"{recorded.get('min')}..{recorded.get('below')}, compat/RELEASE says "
+            f"{locked_min}..{locked_below}"
+        )
+
+    captured = lock.get("releases", {})
+    if not captured:
+        problems.append("compat/compatibility-lock.json records no captured release")
+    for version in (release_field(release_text, "release"), release_field(release_text, "old_release")):
+        if version not in captured:
+            problems.append(f"compat/RELEASE names {version}, the lock captured none")
+        elif declared_min is not None and declared_below is not None:
+            if not (declared_min <= version < declared_below):
+                problems.append(f"{version} is outside the declared range {declared_min}..{declared_below}")
+
+    if problems:
+        print("check-lock: FAILED")
+        for problem in problems:
+            print(f"  {problem}")
+        return 1
+    print(
+        "check-lock ok: range "
+        f"{declared_min}..{declared_below}, releases {', '.join(sorted(captured))}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

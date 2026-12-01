@@ -97,13 +97,18 @@ if [ "$shipped_sha" != "$binary_sha" ]; then
 fi
 
 mkdir -p "$UPSTREAM_BIN"
-install -m 0755 "$shipped" "$UPSTREAM_BIN/opencode"
-version_line="$("$UPSTREAM_BIN/opencode" --version 2>&1 | head -n 1)"
+# Install beside the target and rename only after every check passed, so a
+# failed run never leaves a binary the next run would trust.
+staged="$UPSTREAM_BIN/opencode.part"
+install -m 0755 "$shipped" "$staged"
+version_line="$("$staged" --version 2>&1 | head -n 1)"
 case "$version_line" in
   "opencode v$OPENCODE_RELEASE") ;;
   *)
+    rm -f "$staged"
     echo "install-upstream.sh: installed binary reports '$version_line', want 'opencode v$OPENCODE_RELEASE'" >&2
     exit 1
     ;;
 esac
+mv -f "$staged" "$UPSTREAM_BIN/opencode"
 echo "install-upstream.sh: installed opencode $OPENCODE_RELEASE ($package, integrity and sha256 verified) into $UPSTREAM_BIN"

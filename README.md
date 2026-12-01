@@ -10,7 +10,7 @@ runtime package that runs `opencode --standalone`.
 | Runtime id (`--agent`) | `opencode` |
 | Upstream | OpenCode release pinned in `compat/RELEASE` (`2.4.3`, older `2.2.5`) |
 | Core | `zajca/pohunek` at the tag in `CORE_TAG` |
-| Status | **bootstrap and capture kit**: the runtime descriptor and the smoke ship in slice 4 of the design |
+| Status | **bootstrap and capture kit**: slice 4 adds `requires`, `[placement]` with `owned_helpers`, the `ses_` assigned prefix and the smoke, and waits for the core release that carries them |
 
 Install by id (after admission): `pohunek plugin install pohunek.runtime.opencode`.
 
@@ -26,7 +26,25 @@ Install by id (after admission): `pohunek plugin install pohunek.runtime.opencod
 | `scripts/install-upstream.sh` | installs the pinned release from the npm registry into `$UPSTREAM_BIN`, checking the registry integrity and the binary digest |
 | `scripts/capture` | the capture kit, which produced `compat/capture/` and `corpus/` |
 | `scripts/capture-analysis` | the analyzer the kit uses for terminal bytes, process tables and the lock |
+| `scripts/check-lock` | checks that the descriptor's version range, `compat/RELEASE` and the compatibility lock agree, and that every recorded release was captured |
+| `scripts/check-evidence` | checks that no committed screen, analysis or process table names the host layout |
 | `scripts/model-stub` | the loopback OpenAI-compatible model stub the captures talk to |
+
+## Detection
+
+`package/detect.toml` carries two layers. The screen rules read the captured
+screens (`corpus/screens/`): the composer is idle, the progress bar with the
+interrupt hint is working, and the permission dialog, the question form and the
+release-highlights dialog are blocked. Above them the manifest opts into the
+OSC 7501 program-status protocol (`[program_status] app = "opencode"`,
+`answer_probe = true`), because the TUI asks the terminal for that protocol
+before its first frame and waits for the echo
+(`packages/tui/src/context/program-status.ts`): a worker that does not answer
+leaves the TUI writing its capability probes and nothing else, which is what
+the generic smoke caught before the manifest declared the protocol. Once the
+probe is answered, OpenCode reports `state=idle|working|blocked` about itself
+and those records decide the activity; the screen rules stay as the fallback
+for a record that stops matching the screen.
 
 ## Capture
 
@@ -41,37 +59,51 @@ scripts/capture --widths 60 --only '2.4.3/idle'
 scripts/capture --corpus-only         # re-derive corpus/ and the lock from the evidence on disk
 ```
 
-Every scenario runs in an unprivileged user, mount, network and PID namespace
-with only a loopback interface, its own process tree, a throwaway `HOME` and
-`XDG_*` roots, `env -i`, `OPENCODE_DISABLE_AUTOUPDATE=1` and an
-`opencode.json` that points a provider of the `@ai-sdk/openai-compatible`
-package at `scripts/model-stub` on `127.0.0.1` with a placeholder key. It never
-reads a real OpenCode configuration, a real credential or a real provider key,
-and the model stub never logs message content.
+Every scenario starts the pane as `/usr/bin/env -i /bin/bash --noprofile
+--norc`, so neither the caller's environment nor a shell startup file reaches
+the CLI, in an unprivileged user, mount, network and PID namespace with
+loopback only. Inside the namespace the host `HOME`, `/run/user` and `/opt` are
+masked, and a private tmpfs at `/tmp` carries the whole scenario: the workspace
+at `/tmp/capture/ws`, the CLI at `/tmp/capture/bin`, the model stub at
+`/tmp/capture/stub`, and the `HOME`, `XDG_*` and `TMPDIR` roots below `/tmp`.
+The environment the CLI runs with is exactly `HOME`, `XDG_CONFIG_HOME`,
+`XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `XDG_RUNTIME_DIR`,
+`TMPDIR`, `OPENCODE_DISABLE_AUTOUPDATE`, `TERM`, `LANG`, `USER`, `LOGNAME` and
+`PATH`; the names are written to `env-names.txt` in every scenario and a
+further name fails the run. A failing loopback or `/proc` setup fails the
+scenario, and so does a connect to `1.1.1.1:443`, which is recorded as
+`network.txt`. The model is `scripts/model-stub` on `127.0.0.1` with a
+placeholder key, so no real OpenCode configuration, credential or provider key
+is read, and the stub never logs message content.
 
-The scenarios are: `version` (`--version`), `first-start` (no provider
-configured), `idle` (the drawn composer), `working` and `after-turn` (a turn
-against the stub, during and after it), `permission` (the stub returns a `shell`
-tool call with `effect = "ask"`), `question` (the stub returns a `question`
-tool call, which draws the question form), `release-highlights` (the dialog the
-TUI draws over the composer once after an update, and the composer after it is
-dismissed; the scenario records an older version as seen, which is what an
-installation that updated carries), `new-session` (`/new`), `exit`,
-`session-create` and `session-resume` (an assigned `ses_<uuid>` id, created and
-then resumed) and `session-unhyphenated` (the same with an unhyphenated tail).
+The scenarios are: `version` (`--version`, kept as its stdout), `first-start`
+(no provider configured), `idle` (the drawn composer), `working` and
+`after-turn` (a turn against the stub, during and after it), `permission` (the
+stub returns a `shell` tool call with `effect = "ask"`), `question` (the stub
+returns a `question` tool call, which draws the question form), `release-highlights`
+(the dialog the TUI draws over the composer once after an update, and the
+composer after it is dismissed; the scenario records an older version as seen,
+which is what an installation that updated carries), `new-session` (`/new`),
+`exit`, `session-create`/`session-resume`/`session-unhyphenated` (the `ses_` shapes
+the 0.46 `assigned-reference-prefix-v1` feature generates, created and resumed)
+and `session-bare-create`/`session-bare-resume` (a bare UUID, the shape a
+v0.44.0 core generates; OpenCode answers `Expected a string starting with
+"ses"` and the descriptor therefore declares no native reference yet).
 
-Each scenario keeps its screens (`screen-*.txt`), the analysis of the terminal
-bytes it wrote (`raw-*.json`: byte count, BEL count, OSC kinds and titles, DEC
-private modes), its process tree (`processes-*.json`, from `ps` filtered to the
-pane's descendants), its stub request log and a `meta.json`. The kit fails a
-scenario that starts a shared `serve --service` process: the package runs the
-CLI with `--standalone`, so a shared daemon is a defect the capture must catch.
+Each scenario keeps its screens (`screen-*.txt`, with the tmux dead-pane banner
+removed so no wall clock reaches the corpus), the analysis of the terminal bytes
+it wrote (`raw-*.json`: byte count, BEL count, OSC kinds and titles, DEC private
+modes), its process tree (`processes-*.json`, from `ps` filtered to the pane's
+descendants), the environment names and network probe it ran with, its stub
+request log and a `meta.json`. Every scenario ends with the shared-daemon check:
+the package runs the CLI with `--standalone`, so a `serve --service` in the
+tree is a defect the capture fails on.
 
-A scratch path never reaches the repository: the kit rewrites its scratch root
-to `$CAPTURE`, the repository root to `$REPO`, and the bare names of both to
-`capture` and `repository` (the terminal shortens a long path to
-`/…/p…/capture` instead of printing it in full), in every committed screen and
-record. `--corpus-only` re-derives `corpus/cases.toml` and
+Because the scenario lives below a fixed `/tmp`, no captured screen or process
+argument shows the host layout at all. The redaction pass is the second line of
+defence: it rewrites the scratch root to `$CAPTURE`, the repository root to
+`$REPO`, and the bare names of both to `capture` and `repository`, in every
+committed screen and record. `--corpus-only` re-derives `corpus/cases.toml` and
 `compat/compatibility-lock.json` from the evidence already on disk, which is
 what a run that only added a scenario needs.
 
@@ -97,6 +129,8 @@ archive="$(echo dist/*.tar.zst)"
 ../core/target/debug/pohunek-plugin-kit verify --dir package --archive "$archive" \
   --sha256 "sha256:$(sha256sum "$archive" | cut -d' ' -f1)"
 ../core/target/debug/pohunek-plugin-kit detect-check --dir package --corpus corpus
+scripts/check-lock
+scripts/check-evidence
 mkdir -p release-dir
 cp ../core/target/debug/pohunek ../core/target/debug/pohunekd \
   ../core/target/debug/pohunek-sessiond release-dir/

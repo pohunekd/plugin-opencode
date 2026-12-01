@@ -36,5 +36,5 @@
  ┃
  ┃ Stub model
  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
- /…/afte…/ws:main
+ /…/capt…/ws:main
 

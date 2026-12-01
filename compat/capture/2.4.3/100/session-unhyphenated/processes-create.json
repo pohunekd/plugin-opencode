@@ -1,61 +1,61 @@
 {
   "cli": [
-    372326,
-    372335
+    3287326,
+    3287352
   ],
   "count": 4,
   "processes": [
     {
-      "args": "bash $CAPTURE/s/2.4.3/100/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
+      "args": "/bin/bash --noprofile --norc $CAPTURE/s/2.4.3/100/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
       "comm": "bash",
-      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child bash $CAPTURE/s/2.4.3/100/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
-      "pgid": 372302,
-      "pid": 372310,
-      "ppid": 372302,
-      "sid": 372302
+      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child /usr/bin/env -i /bin/bash --noprofile --norc $CAPTURE/s/2.4.3/100/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
+      "pgid": 3287246,
+      "pid": 3287254,
+      "ppid": 3287246,
+      "sid": 3287246
     },
     {
-      "args": "python3 -I $REPO/scripts/model-stub --port 18431 --script $CAPTURE/s/2.4.3/100/session-unhyphenated/stub/script.json --log $CAPTURE/s/2.4.3/100/session-unhyphenated/stub/requests.jsonl",
+      "args": "python3 -I /tmp/capture/stub/model-stub --port 18431 --script /tmp/capture/stub/script.json --log /tmp/capture/stub/requests.jsonl",
       "comm": "python3",
-      "parent_args": "bash $CAPTURE/s/2.4.3/100/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
-      "pgid": 372302,
-      "pid": 372314,
-      "ppid": 372310,
-      "sid": 372302
+      "parent_args": "/bin/bash --noprofile --norc $CAPTURE/s/2.4.3/100/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
+      "pgid": 3287246,
+      "pid": 3287282,
+      "ppid": 3287254,
+      "sid": 3287246
     },
     {
-      "args": "$CAPTURE/prefix/2.4.3/opencode --standalone --session ses_a000000000004000800000000000000b",
+      "args": "/tmp/capture/bin/opencode --standalone --session ses_a000000000004000800000000000000b",
       "comm": "opencode",
-      "parent_args": "bash $CAPTURE/s/2.4.3/100/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
-      "pgid": 372302,
-      "pid": 372326,
-      "ppid": 372310,
-      "sid": 372302
+      "parent_args": "/bin/bash --noprofile --norc $CAPTURE/s/2.4.3/100/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
+      "pgid": 3287246,
+      "pid": 3287326,
+      "ppid": 3287254,
+      "sid": 3287246
     },
     {
-      "args": "$CAPTURE/prefix/2.4.3/opencode serve --stdio --port 0",
+      "args": "/tmp/capture/bin/opencode serve --stdio --port 0",
       "comm": "opencode",
-      "parent_args": "$CAPTURE/prefix/2.4.3/opencode --standalone --session ses_a000000000004000800000000000000b",
-      "pgid": 372335,
-      "pid": 372335,
-      "ppid": 372326,
-      "sid": 372335
+      "parent_args": "/tmp/capture/bin/opencode --standalone --session ses_a000000000004000800000000000000b",
+      "pgid": 3287352,
+      "pid": 3287352,
+      "ppid": 3287326,
+      "sid": 3287352
     }
   ],
   "pty_daemons": [],
-  "root_pid": 372302,
+  "root_pid": 3287246,
   "serve_service": [],
   "serve_stdio": [
-    372335
+    3287352
   ],
   "sessions": {
-    "372302": [
-      372310,
-      372314,
-      372326
+    "3287246": [
+      3287254,
+      3287282,
+      3287326
     ],
-    "372335": [
-      372335
+    "3287352": [
+      3287352
     ]
   }
 }

@@ -9,6 +9,9 @@
 # (`placement-owned-helper-v1` for the detached `opencode-pty` daemon and
 # `assigned-reference-prefix-v1` for the `ses_` reference) are declared in the
 # package release of slice 4, once the core release that carries them exists.
+# Until then no native reference is declared and resume is unsupported, because
+# OpenCode accepts only ids that start with `ses` and this core generates a bare
+# UUID (evidence: `compat/capture/*/*/session-bare-create`).
 
 schema = 1
 id = "pohunek.runtime.opencode"
@@ -36,22 +39,19 @@ submit_delay_ms = 150
 text_policy = "unrestricted"
 
 [resume]
-supported = true
-reference_kind = "id"
-args = ["--session", "{reference}"]
+# OpenCode itself requires the `ses` prefix (`Expected a string starting with
+# "ses"` for a bare id, see `compat/capture/*/session-bare-create`), and a
+# v0.44.0 core generates a bare UUID for `assigned`. Resume returns in slice 4
+# with the 0.46 `assigned-reference-prefix-v1` feature and its `ses_` prefix.
+supported = false
 
 [fork]
 supported = false
 
 [native_reference]
-strategy = "assigned"
-launch_args = ["--session", "{reference}"]
-
-[native_reference.existence]
-# Sessions live in one SQLite database below the data root, so there is no
-# per-session file to check. A missing session relaunches as a fresh empty
-# session under the same id.
-check = "none"
+# A v0.44.0 core passes a bare UUID, which OpenCode refuses; declaring `none`
+# keeps the descriptor honest about the tag it is verified against.
+strategy = "none"
 
 [launch_env]
 # The first screen is drawn from the bundled catalog; the update check would

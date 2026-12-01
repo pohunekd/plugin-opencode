@@ -23,7 +23,7 @@
              ┃
              ┃  Build · Stub model Stub
              ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-             /…/cap-…/s/2.4.3/100/new-session/ws:main  shift+tab agents  ctrl+p commands
+             /tmp/capture/ws:main                      shift+tab agents  ctrl+p commands
 
 
 

@@ -310,6 +310,17 @@ def lock(args):
             for line in cases_file.read_text(encoding="utf-8").splitlines()
             if line.strip().startswith("[[case]]")
         )
+    # The environment names every scenario recorded, so the isolation claim is
+    # checkable from the committed evidence alone.
+    environment_names = set()
+    network_results = set()
+    for path in sorted(evidence_root.rglob("env-names.txt")) if evidence_root.exists() else []:
+        environment_names.update(
+            line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
+        )
+    for path in sorted(evidence_root.rglob("network.txt")) if evidence_root.exists() else []:
+        text = path.read_text(encoding="utf-8").strip()
+        network_results.add("unreachable" if text.startswith("unreachable") else text)
     record = {
         "captured": {
             "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -318,13 +329,26 @@ def lock(args):
             "cases": cases,
             "evidence_dir": "compat/capture",
         },
+        "supported": {
+            "min": field("supported_min"),
+            "below": field("supported_below"),
+        },
         "releases": {},
         "isolation": {
             "namespaces": ["user", "mount", "network", "pid"],
             "network": "loopback only",
-            "environment": "env -i with a private HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, XDG_STATE_HOME and TMPDIR",
+            "entry": "the pane runs /usr/bin/env -i /bin/bash --noprofile --norc, so neither the caller's environment nor a shell startup file reaches it",
+            "environment": "HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, XDG_STATE_HOME, XDG_RUNTIME_DIR, TMPDIR, OPENCODE_DISABLE_AUTOUPDATE, TERM, LANG, USER, LOGNAME and PATH only; a further name fails the scenario",
+            "environment_names": environment_names,
+            "paths": "a private tmpfs at /tmp holds the workspace (/tmp/capture/ws), the CLI (/tmp/capture/bin), the stub and the HOME and XDG roots, so no captured screen or process argument shows the host layout",
+            "masked": ["/home", "/run/user", "/opt"],
+            "network_probe": {
+                "target": "1.1.1.1:443",
+                "results": sorted(network_results),
+            },
             "model": "scripts/model-stub on 127.0.0.1 with a placeholder key",
             "updates": "OPENCODE_DISABLE_AUTOUPDATE=1",
+            "setup": "a failing loopback or /proc mount fails the scenario",
         },
     }
     for release in releases:
@@ -339,6 +363,7 @@ def lock(args):
             "binary_sha256": field(f"{prefix}{package}.bin.sha256"),
             "scenarios": captured.get(release, {}),
         }
+    record["isolation"]["environment_names"] = sorted(environment_names)
     return record
 
 

@@ -22,9 +22,9 @@
  ┃
  ┃ Ask anything… "
  ┃
- ┃ Seaglass Alpha…
+ ┃ Big Pickle
  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
- /…/releas…/ws:main
+ /…/capture/ws:main
 
 
 

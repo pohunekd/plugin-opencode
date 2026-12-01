@@ -45,10 +45,12 @@ STABLE=1.0
 # launch is given this long to reach its settled first screen.
 WARMUP=6
 WAIT=45
-# Assigned session ids, the shape the core feature `assigned-reference-prefix-v1`
-# generates: `ses_` and a UUID tail, hyphenated and unhyphenated.
+# Assigned session ids. `SESSION_HYPHEN` and `SESSION_PLAIN` are the shapes the
+# core feature `assigned-reference-prefix-v1` (0.46) generates; `SESSION_BARE`
+# is the bare UUID a v0.44.0 core generates for the same declaration.
 SESSION_HYPHEN="ses_a0000000-0000-4000-8000-00000000000a"
 SESSION_PLAIN="ses_a000000000004000800000000000000b"
+SESSION_BARE="0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42"
 TMUX_SOCKET="opencode-capture"
 PTY_TARGET=0
 RAW_FILE=""
@@ -128,8 +130,21 @@ install_upstream() {
   local release="$1" prefix
   prefix="$(prefix_dir "$release")"
   if [ -x "$prefix/opencode" ]; then
-    log "release $release already installed in $prefix"
-    return 0
+    # A binary left by an earlier run is trusted only when its digest still
+    # matches the lock; anything else is reinstalled.
+    local want got
+    if [ "$release" = "$(release_field '' release)" ]; then
+      want="$(release_field '' "$(platform_package).bin.sha256")"
+    else
+      want="$(release_field old_ "$(platform_package).bin.sha256")"
+    fi
+    got="$(sha256sum "$prefix/opencode" | cut -d' ' -f1)"
+    if [ -n "$want" ] && [ "$got" = "$want" ]; then
+      log "release $release already installed in $prefix (sha256 matches the lock)"
+      return 0
+    fi
+    log "release $release in $prefix does not match the lock; reinstalling"
+    rm -rf "$prefix"
   fi
   log "installing release $release"
   mkdir -p "$prefix"
@@ -141,36 +156,88 @@ install_upstream() {
 
 # --- isolation -------------------------------------------------------------------
 
-# inner_script <scenario dir> <release> <prefix> <version>: the script the pane
-# runs inside the namespace. It raises loopback, mounts a private /proc, starts
-# the model stub beside the CLI and runs the CLI in the cleared environment.
+# inner_script <scenario dir> <prefix>: the script the pane runs inside the
+# namespaces. The pane is started through `env -i` and `bash --noprofile
+# --norc`, so nothing of the caller's environment or shell startup reaches it.
+# Inside, the host home, `/run/user` and `/opt` are masked, a private tmpfs at
+# `/tmp` carries the whole scenario - the workspace at `/tmp/capture/ws`, the CLI
+# at `/tmp/capture/bin/opencode`, the stub at `/tmp/capture/stub` and the HOME and
+# XDG roots below `/tmp` - so neither a captured screen nor a process argument
+# ever shows the host layout. Loopback and `/proc` must succeed; the environment
+# names the run actually used are written to `env-names.txt`.
 inner_script() {
   local s="$1" prefix="$2"
   local path="$s/inner.sh"
   cat >"$path" <<INNER
-set -u
-ip link set lo up >/dev/null 2>&1 || true
-mount -t proc proc /proc >/dev/null 2>&1 || true
-export HOME='$s/home' \\
-  XDG_CONFIG_HOME='$s/config' \\
-  XDG_DATA_HOME='$s/data' \\
-  XDG_CACHE_HOME='$s/cache' \\
-  XDG_STATE_HOME='$s/state' \\
-  TMPDIR='$s/tmp' \\
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+ip link set lo up || { echo 'capture: loopback setup failed' >&2; exit 1; }
+# The namespace must have loopback only: a connect to a public address has to
+# fail, and the result is recorded so the claim is checkable from the evidence.
+if timeout 5 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' >/dev/null 2>&1; then
+  printf 'reachable\n' >'$s/network.txt'
+  echo 'capture: the network namespace reaches 1.1.1.1:443' >&2
+  exit 1
+fi
+printf 'unreachable: 1.1.1.1:443 refused from the namespace\n' >'$s/network.txt'
+mount -t proc proc /proc || { echo 'capture: /proc mount failed' >&2; exit 1; }
+mount -t tmpfs tmpfs /home || { echo 'capture: cannot mask /home' >&2; exit 1; }
+mount -t tmpfs tmpfs /opt || { echo 'capture: cannot mask /opt' >&2; exit 1; }
+if [ -d /run/user ]; then
+  mount -t tmpfs tmpfs /run/user || { echo 'capture: cannot mask /run/user' >&2; exit 1; }
+fi
+mount -t tmpfs tmpfs /tmp || { echo 'capture: cannot mount the private /tmp' >&2; exit 1; }
+
+mkdir -p /tmp/capture/ws /tmp/capture/bin /tmp/capture/stub \\
+  /tmp/home /tmp/xdg/config /tmp/xdg/data /tmp/xdg/cache /tmp/xdg/state /tmp/run
+mount --bind '$s/ws' /tmp/capture/ws || { echo 'capture: cannot bind the workspace' >&2; exit 1; }
+mount --bind '$prefix' /tmp/capture/bin || { echo 'capture: cannot bind the CLI' >&2; exit 1; }
+mount --bind '$s/stub' /tmp/capture/stub || { echo 'capture: cannot bind the stub' >&2; exit 1; }
+mount --bind '$s/home' /tmp/home || exit 1
+mount --bind '$s/config' /tmp/xdg/config || exit 1
+mount --bind '$s/data' /tmp/xdg/data || exit 1
+mount --bind '$s/cache' /tmp/xdg/cache || exit 1
+mount --bind '$s/state' /tmp/xdg/state || exit 1
+mount --bind '$s/run' /tmp/run || exit 1
+
+export HOME=/tmp/home \\
+  XDG_CONFIG_HOME=/tmp/xdg/config \\
+  XDG_DATA_HOME=/tmp/xdg/data \\
+  XDG_CACHE_HOME=/tmp/xdg/cache \\
+  XDG_STATE_HOME=/tmp/xdg/state \\
+  XDG_RUNTIME_DIR=/tmp/run \\
+  TMPDIR=/tmp \\
   OPENCODE_DISABLE_AUTOUPDATE=1 \\
   TERM=xterm-256color LANG=C.UTF-8 USER=capture LOGNAME=capture \\
-  PATH='$prefix:/usr/bin:/bin'
-mkdir -p "\$XDG_RUNTIME_DIR" 2>/dev/null || true
-python3 -I '$REPO_DIR/scripts/model-stub' --port $STUB_PORT --script '$s/stub/script.json' \\
-  --log '$s/stub/requests.jsonl' 2>'$s/stub/stub.err' &
+  PATH=/tmp/capture/bin:/usr/local/bin:/usr/bin:/bin
+chmod 700 /tmp/run
+
+# The names this generation really carries, recorded for the lock and the docs,
+# and held against the list the kit sets: a variable the caller's environment
+# leaked in fails the scenario instead of documenting an isolation it lost.
+/usr/bin/env | sed 's/=.*//' | grep -v -x -e PWD -e OLDPWD -e SHLVL -e _ | sort -u \\
+  >'$s/env-names.txt'
+expected='HOME LANG LOGNAME OPENCODE_DISABLE_AUTOUPDATE PATH TERM TMPDIR USER XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_RUNTIME_DIR XDG_STATE_HOME'
+actual=\$(tr '\\n' ' ' <'$s/env-names.txt' | sed 's/ *$//')
+if [ "\$actual" != "\$expected" ]; then
+  echo "capture: the environment is not the declared one: got [\$actual]" >&2
+  exit 1
+fi
+
+python3 -I /tmp/capture/stub/model-stub --port $STUB_PORT \\
+  --script /tmp/capture/stub/script.json \\
+  --log /tmp/capture/stub/requests.jsonl 2>'$s/stub/stub.err' &
 stub_pid=\$!
 for _ in \$(seq 1 100); do
   (exec 3<>/dev/tcp/127.0.0.1/$STUB_PORT) 2>/dev/null && break
   sleep 0.1
 done
-cd '$s/ws' || exit 1
-'$prefix/opencode' "\$@"
-status=\$?
+
+cd /tmp/capture/ws
+status=0
+/tmp/capture/bin/opencode "\$@" || status=\$?
 kill "\$stub_pid" 2>/dev/null || true
 exit "\$status"
 INNER
@@ -185,7 +252,9 @@ prepare_scn() {
   local s
   s="$(scn_dir "$release" "$width" "$name")"
   rm -rf "$s"
-  mkdir -p "$s"/{home,config/opencode,data,cache,state,tmp,ws,stub}
+  mkdir -p "$s"/{home,config/opencode,data,cache,state,tmp,run,ws,stub}
+  cp "$REPO_DIR/scripts/model-stub" "$s/stub/model-stub"
+  chmod +x "$s/stub/model-stub"
   printf '# capture workspace\n' >"$s/ws/README.md"
   git -c user.name=capture -c user.email=capture@example.invalid -C "$s/ws" init -q -b main
   git -c user.name=capture -c user.email=capture@example.invalid -C "$s/ws" add README.md
@@ -227,7 +296,9 @@ launch() {
   shift 3
   RAW_FILE="$s/raw-$width.bin"
   : >"$RAW_FILE"
-  command="exec unshare --user --map-root-user --mount --net --pid --fork --kill-child bash $(printf '%q' "$inner")"
+  # The pane starts with an empty environment and a bash that reads no startup
+  # file; everything the scenario needs is exported inside inner.sh.
+  command="exec unshare --user --map-root-user --mount --net --pid --fork --kill-child /usr/bin/env -i /bin/bash --noprofile --norc $(printf '%q' "$inner")"
   if (($# > 0)); then
     command="$command $(printf '%q ' "$@")"
     command="${command% }"
@@ -244,7 +315,7 @@ stop_pty() {
 
 pane_screen() { tm capture-pane -p -t "$PTY_TARGET" 2>/dev/null || true; }
 
-pane_pid() { tm list-panes -F '#{pane_pid}' 2>/dev/null | head -n 1; }
+pane_pid() { { tm list-panes -F '#{pane_pid}' 2>/dev/null || true; } | head -n 1; }
 
 pane_dead() {
   [ "$(tm display-message -p -t "$PTY_TARGET" '#{pane_dead}' 2>/dev/null || echo 0)" = 1 ]
@@ -313,11 +384,26 @@ wait_requests() {
 
 # --- evidence --------------------------------------------------------------------
 
-# screen_snapshot <scenario dir> <label>: the pane text at this moment.
+# screen_snapshot <scenario dir> <label>: the pane text at this moment. The
+# `Pane is dead (status 0, <wall clock>)` banner tmux prints after the process
+# exits is a tmux artefact with a date in it, not application output, so it is
+# dropped: the committed screen must not depend on when the run happened.
 screen_snapshot() {
-  local s="$1" label="$2" width
-  width="$(basename "$(dirname "$s")")"
-  pane_screen >"$s/screen-$label.txt"
+  local s="$1" label="$2"
+  { pane_screen || true; } | grep -v '^Pane is dead' >"$s/screen-$label.txt" || true
+}
+
+# version_stdout <scenario dir> <prefix>: runs `opencode --version` in the same
+# namespaces and cleared environment, without a pty, and keeps what it printed.
+version_stdout() {
+  local s="$1" prefix="$2" inner status
+  inner="$(inner_script "$s" "$prefix")"
+  status=0
+  unshare --user --map-root-user --mount --net --pid --fork --kill-child \
+    /usr/bin/env -i /bin/bash --noprofile --norc "$inner" --version \
+    >"$s/version.txt" 2>&1 || status=$?
+  printf 'exit_status=%s\n' "$status" >>"$s/version.txt"
+  return "$status"
 }
 
 # raw_analysis <scenario dir> <label> <width>: what the byte stream carried.
@@ -327,10 +413,16 @@ raw_analysis() {
 }
 
 # process_tree <scenario dir> <label>: the generation's processes, from the host,
-# filtered to the pane's descendants.
+# filtered to the pane's descendants. A pane that already exited has no
+# descendants and records an empty tree.
 process_tree() {
   local s="$1" label="$2" root_pid
   root_pid="$(pane_pid)"
+  if [ -z "$root_pid" ]; then
+    printf '{"root_pid": null, "count": 0, "processes": [], "note": "the pane had already exited"}\n' \
+      >"$s/processes-$label.json"
+    return 0
+  fi
   python3 -I "$REPO_DIR/scripts/capture-analysis" procs "$root_pid" >"$s/processes-$label.json"
 }
 
@@ -370,7 +462,11 @@ run_scenario() {
   local s inner
   s="$(scn_dir "$release" "$width" "$name")"
   inner="$(inner_script "$s" "$prefix")"
-  scenario_drive "$name" "$s" "$width" "$inner" "$release"
+  scenario_drive "$name" "$s" "$width" "$inner" "$release" "$prefix"
+  # Every scenario ends with one more tree and the shared-daemon check, so the
+  # claim that no scenario starts `serve --service` covers all of them.
+  process_tree "$s" final
+  assert_no_service "$s" final || true
   stop_pty
   local evidence
   evidence="$(evidence_dir "$release" "$width" "$name")"
@@ -379,6 +475,7 @@ run_scenario() {
   rm -rf "$evidence"
   mkdir -p "$evidence"
   cp -r "$s"/screen-*.txt "$s"/raw-*.json "$s"/processes-*.json "$s"/meta.json "$evidence"/ 2>/dev/null || true
+  cp "$s/version.txt" "$s/env-names.txt" "$s/network.txt" "$evidence"/ 2>/dev/null || true
   cp "$s/stub/requests.jsonl" "$evidence/requests.jsonl" 2>/dev/null || true
   cp "$s/config/opencode/opencode.json" "$evidence/opencode.json" 2>/dev/null || true
 }
@@ -414,15 +511,12 @@ scenario_script() {
   esac
 }
 
-# scenario_drive <name> <scenario dir> <width> <inner> <release>
+# scenario_drive <name> <scenario dir> <width> <inner> <release> <prefix>
 scenario_drive() {
-  local name="$1" s="$2" width="$3" inner="$4" release="$5"
+  local name="$1" s="$2" width="$3" inner="$4" release="$5" prefix="$6"
   case "$name" in
     version)
-      launch "$s" "$width" "$inner" --version
-      settle 0.5 20 || true
-      screen_snapshot "$s" version
-      raw_analysis "$s" version "$width"
+      version_stdout "$s" "$prefix" || true
       write_meta "$s" "$release" "$width" "$name" --field strategy=version
       ;;
     first-start)
@@ -501,8 +595,9 @@ scenario_drive() {
       pty_enter
       # The question tool can ask in a dialog or answer in the transcript; the
       # first frame that names the asked question is committed beside the
-      # settled one, so either shape is evidence.
-      if wait_screen 'Which capture case|Asked 1 question' 20; then
+      # settled one, so either shape is evidence. `Questions` is the form's
+      # heading, which stays intact at width 20 where the prompt wraps.
+      if wait_screen 'Questions|Which capture case|Asked 1' 30; then
         screen_snapshot "$s" question
       fi
       settle 3 "$WAIT" || true
@@ -563,7 +658,7 @@ scenario_drive() {
       raw_analysis "$s" exit "$width"
       write_meta "$s" "$release" "$width" "$name" --field strategy=exit
       ;;
-    session-create | session-resume | session-unhyphenated)
+    session-create | session-resume | session-unhyphenated | session-bare-create | session-bare-resume)
       drive_session "$name" "$s" "$width" "$inner" "$release"
       ;;
     *)
@@ -572,12 +667,32 @@ scenario_drive() {
   esac
 }
 
-# session_id <name>: the assigned id that scenario launches with.
+# session_id <name>: the session id that scenario launches with. The `ses_`
+# shapes are what the core feature `assigned-reference-prefix-v1` generates (0.46
+# and later); a bare UUID is what a v0.44.0 core generates for `assigned`.
 session_id() {
   case "$1" in
     session-create | session-resume) printf '%s' "$SESSION_HYPHEN" ;;
     session-unhyphenated) printf '%s' "$SESSION_PLAIN" ;;
+    session-bare-create | session-bare-resume) printf '%s' "$SESSION_BARE" ;;
     *) printf '' ;;
+  esac
+}
+
+# session_strategy <name>: the id shape a scenario records in its meta, beside
+# the launch phase (`create` or `resume`).
+session_strategy() {
+  case "$1" in
+    session-bare-create | session-bare-resume) printf 'bare' ;;
+    *) printf 'ses-prefixed' ;;
+  esac
+}
+
+# session_first_launch_only <name>: scenarios that stop after the first launch.
+session_first_launch_only() {
+  case "$1" in
+    session-create | session-bare-create) return 0 ;;
+    *) return 1 ;;
   esac
 }
 
@@ -599,17 +714,23 @@ drive_session() {
   process_tree "$s" create
   assert_no_service "$s" create || true
   raw_analysis "$s" create "$width"
-  if [ "$name" = "session-create" ]; then
-    write_meta "$s" "$release" "$width" "$name" --field strategy=assigned-id --field session="$id" \
-      --field db_sessions="$(session_rows "$s")"
+  write_meta "$s" "$release" "$width" "$name" --field strategy="$(session_strategy "$name")-create" --field session="$id" \
+    --field db_sessions="$(session_rows "$s")"
+  if session_first_launch_only "$name"; then
     return 0
   fi
   stop_pty
   launch "$s" "$width" "$inner" --standalone --session "$id"
   settle 3 "$WAIT" || true
+  pty_type 'second turn'
+  pty_enter
+  wait_requests "$s" 4 "$WAIT" || true
+  settle 2 "$WAIT" || true
   screen_snapshot "$s" resume
+  process_tree "$s" resume
+  assert_no_service "$s" resume || true
   raw_analysis "$s" resume "$width"
-  write_meta "$s" "$release" "$width" "$name" --field strategy=assigned-id-resume --field session="$id" \
+  write_meta "$s" "$release" "$width" "$name" --field strategy="$(session_strategy "$name")-resume" --field session="$id" \
     --field db_sessions="$(session_rows "$s")"
 }
 
@@ -654,17 +775,14 @@ corpus_cases() {
     corpus_screen "$release" 20 idle idle idle || true
     corpus_screen "$release" 60 idle idle idle || true
     corpus_screen "$release" 100 idle idle idle || true
-    corpus_screen "$release" 20 working working working || true
-    corpus_screen "$release" 60 working working working || true
-    corpus_screen "$release" 100 working working working || true
-    corpus_screen "$release" 20 permission permission blocked || true
-    corpus_screen "$release" 60 permission permission blocked || true
-    corpus_screen "$release" 100 permission permission blocked || true
-    corpus_screen "$release" 60 question question blocked || true
-    corpus_screen "$release" 100 question question blocked || true
-    corpus_screen "$release" 20 release-highlights highlights blocked || true
-    corpus_screen "$release" 60 release-highlights highlights blocked || true
-    corpus_screen "$release" 100 release-highlights highlights blocked || true
+    corpus_screen "$release" 20 after-turn after idle || true
+    corpus_screen "$release" 60 after-turn after idle || true
+    corpus_screen "$release" 100 after-turn after idle || true
+    corpus_screen "$release" 100 session-resume resume idle || true
+    for width in 20 60 100; do corpus_screen "$release" "$width" working working working || true; done
+    for width in 20 60 100; do corpus_screen "$release" "$width" permission permission blocked || true; done
+    for width in 20 60 100; do corpus_screen "$release" "$width" question question blocked || true; done
+    for width in 20 60 100; do corpus_screen "$release" "$width" release-highlights highlights blocked || true; done
   done
   {
     printf '# Detection corpus of the OpenCode runtime plugin.\n'
@@ -719,6 +837,8 @@ main() {
       run_scenario "$release" "$width" session-create
       run_scenario "$release" "$width" session-resume
       run_scenario "$release" "$width" session-unhyphenated
+      run_scenario "$release" "$width" session-bare-create
+      run_scenario "$release" "$width" session-bare-resume
     done
   done
   if [ -z "$ONLY" ]; then

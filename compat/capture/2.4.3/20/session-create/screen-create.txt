@@ -1,21 +1,21 @@
-   New session    +
-    ┃            ┃
- ┃  ┃  Sessi  x  ┃
- ┃  ┃  on        ┃
- ┃  ┃  faile     ┃
-    ┃  d         ┃
-    ┃            ┃
-    ┃  ECONNREF  ┃
-    ┃  USED:     ┃
-    ┃  Unable    ┃e
-    ┃  to        ┃
-    ┃  connect.  ┃
-    ┃  Is the    ┃
-    ┃  computer  ┃
-    ┃  able to   ┃
-    ┃  access    ┃
-    ┃  the url?  ┃
-    ┃            ┃
+   capture title  +
+
+ ┃
+ ┃  first turn
+ ┃
+
+    capture reply
+
+    Build · 47ms ·
+    1250.0 tok/s
+
+
+
+
+
+
+
+
 
 
 
@@ -34,7 +34,7 @@
  ┃
  ┃
  ┃
- ┃ Seaglass Alpha…
+ ┃ Stub model
  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
- /…/sessio…/ws:main
+ /…/capt…/ws:main
 

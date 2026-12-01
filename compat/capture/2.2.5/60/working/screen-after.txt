@@ -36,5 +36,5 @@
   ┃
   ┃  Build · Stub model Stub
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/s/2.2.5/60/working/ws:main   15 (0%)  ctrl+p commands
+  /tmp/capture/ws:main            15 (0%)  ctrl+p commands
 

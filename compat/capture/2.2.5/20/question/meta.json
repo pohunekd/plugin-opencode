@@ -18,12 +18,13 @@
     {
       "kind": "tool",
       "reply": 1,
-      "tools": 13
+      "tools": 12
     }
   ],
   "scenario": "question",
   "screens": [
-    "screen-asked.txt"
+    "screen-asked.txt",
+    "screen-question.txt"
   ],
   "width": 20
 }

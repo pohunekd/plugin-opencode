@@ -21,6 +21,26 @@ width = 100
 expect = "idle"
 
 [[case]]
+screen = "after-turn-2.4.3-20.txt"
+width = 20
+expect = "idle"
+
+[[case]]
+screen = "after-turn-2.4.3-60.txt"
+width = 60
+expect = "idle"
+
+[[case]]
+screen = "after-turn-2.4.3-100.txt"
+width = 100
+expect = "idle"
+
+[[case]]
+screen = "session-resume-2.4.3-100.txt"
+width = 100
+expect = "idle"
+
+[[case]]
 screen = "working-2.4.3-20.txt"
 width = 20
 expect = "working"
@@ -48,6 +68,11 @@ expect = "blocked"
 [[case]]
 screen = "permission-2.4.3-100.txt"
 width = 100
+expect = "blocked"
+
+[[case]]
+screen = "question-2.4.3-20.txt"
+width = 20
 expect = "blocked"
 
 [[case]]
@@ -91,6 +116,26 @@ width = 100
 expect = "idle"
 
 [[case]]
+screen = "after-turn-2.2.5-20.txt"
+width = 20
+expect = "idle"
+
+[[case]]
+screen = "after-turn-2.2.5-60.txt"
+width = 60
+expect = "idle"
+
+[[case]]
+screen = "after-turn-2.2.5-100.txt"
+width = 100
+expect = "idle"
+
+[[case]]
+screen = "session-resume-2.2.5-100.txt"
+width = 100
+expect = "idle"
+
+[[case]]
 screen = "working-2.2.5-20.txt"
 width = 20
 expect = "working"
@@ -118,6 +163,11 @@ expect = "blocked"
 [[case]]
 screen = "permission-2.2.5-100.txt"
 width = 100
+expect = "blocked"
+
+[[case]]
+screen = "question-2.2.5-20.txt"
+width = 20
 expect = "blocked"
 
 [[case]]

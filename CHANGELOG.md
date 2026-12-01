@@ -11,11 +11,22 @@ All notable changes to this plugin repository are recorded here.
   `compat/RELEASE` from the npm registry of its platform package, checks the
   registry's sha512 integrity and the sha256 of the binary it ships, and
   installs it as `$UPSTREAM_BIN/opencode`.
-- `scripts/capture`, the capture kit: runs each release in unprivileged user,
-  mount, network and PID namespaces with loopback only, a private `HOME` and
-  `XDG_*` roots, `env -i`, `OPENCODE_DISABLE_AUTOUPDATE=1` and a loopback
-  model stub, at three widths, and commits the screens, process trees,
-  terminal analysis and session ids it saw under `compat/capture/`.
+- `scripts/capture`, the capture kit: runs each release as `/usr/bin/env -i`
+  with a `bash` that reads no startup file, in unprivileged user, mount,
+  network and PID namespaces with loopback only, masks the host `HOME`,
+  `/run/user` and `/opt`, and puts the workspace, the CLI, the stub and the
+  `HOME`/`XDG_*` roots below a private `/tmp`, at three widths; it records the
+  environment names it saw, the loopback-only probe and the process trees, and
+  commits them beside the screens and session ids under `compat/capture/`.
+- `scripts/check-lock` checks that the descriptor's version range,
+  `compat/RELEASE` and `compat/compatibility-lock.json` agree.
+- The bare-UUID scenarios record that OpenCode 2.x refuses an id without the
+  `ses` prefix, so the descriptor declares no native reference and unsupported
+  resume until slice 4 brings the 0.46 `assigned-reference-prefix-v1`.
+- The detection manifest opts into the OSC 7501 program-status protocol
+  (`[program_status] app = "opencode"`, `answer_probe = true`): the TUI waits
+  for the terminal's echo of that probe before it draws, and reports its own
+  `idle`/`working`/`blocked` records afterwards.
 - `compat/RELEASE` and `compat/compatibility-lock.json` pin the two captured
   releases and record what the capture saw.
 - `corpus/` holds the captured detection corpus of the two releases, and

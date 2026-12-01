@@ -2,7 +2,7 @@
   "fields": {
     "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
     "session": "ses_a0000000-0000-4000-8000-00000000000a",
-    "strategy": "assigned-id"
+    "strategy": "ses-prefixed-create"
   },
   "processes": [
     "processes-create.json"
@@ -20,7 +20,7 @@
     {
       "kind": "text",
       "reply": 1,
-      "tools": 13
+      "tools": 12
     }
   ],
   "scenario": "session-create",

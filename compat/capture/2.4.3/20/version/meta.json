@@ -3,14 +3,10 @@
     "strategy": "version"
   },
   "processes": [],
-  "raw": [
-    "raw-version.json"
-  ],
+  "raw": [],
   "release": "2.4.3",
   "requests": [],
   "scenario": "version",
-  "screens": [
-    "screen-version.txt"
-  ],
+  "screens": [],
   "width": 20
 }

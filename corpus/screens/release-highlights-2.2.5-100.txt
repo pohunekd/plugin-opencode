@@ -23,7 +23,7 @@
              ┃         rest of the composer untouched.
              ┃  Buil
              ╹▀▀▀▀▀▀   Percentage Compaction Buffer                             ▀▀▀▀▀▀▀▀
-             /…/2.2.   Set "compaction": { "buffer": "20%" } in opencode.json   commands
+             /tmp/ca   Set "compaction": { "buffer": "20%" } in opencode.json   commands
                        to keep a share of each model's context window free,
                        so one setting fits models with small and large
                        windows. Token counts still work.

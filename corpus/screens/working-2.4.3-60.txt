@@ -1,4 +1,4 @@
- ⠹ capture title                 +
+ ⠙ capture title                 +
 
   ┃
   ┃  say something

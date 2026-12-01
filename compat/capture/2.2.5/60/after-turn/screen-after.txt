@@ -36,5 +36,5 @@
   ┃
   ┃  Build · Stub model Stub
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/2.2.5/60/after-turn/ws:main  15 (0%)  ctrl+p commands
+  /tmp/capture/ws:main            15 (0%)  ctrl+p commands
 

@@ -5,7 +5,7 @@
   ┃
 
   ┃
-  ┃  ⠸ echo capture-tool
+  ┃  ⠙ echo capture-tool
   ┃
 
 

@@ -1,7 +1,7 @@
 {
   "captured": {
-    "at": "2026-12-01T15:13:07Z",
-    "cases": 28,
+    "at": "2026-12-01T16:39:17Z",
+    "cases": 38,
     "evidence_dir": "compat/capture",
     "screens_dir": "corpus/screens",
     "widths": [
@@ -11,7 +11,28 @@
     ]
   },
   "isolation": {
-    "environment": "env -i with a private HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, XDG_STATE_HOME and TMPDIR",
+    "entry": "the pane runs /usr/bin/env -i /bin/bash --noprofile --norc, so neither the caller's environment nor a shell startup file reaches it",
+    "environment": "HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, XDG_STATE_HOME, XDG_RUNTIME_DIR, TMPDIR, OPENCODE_DISABLE_AUTOUPDATE, TERM, LANG, USER, LOGNAME and PATH only; a further name fails the scenario",
+    "environment_names": [
+      "HOME",
+      "LANG",
+      "LOGNAME",
+      "OPENCODE_DISABLE_AUTOUPDATE",
+      "PATH",
+      "TERM",
+      "TMPDIR",
+      "USER",
+      "XDG_CACHE_HOME",
+      "XDG_CONFIG_HOME",
+      "XDG_DATA_HOME",
+      "XDG_RUNTIME_DIR",
+      "XDG_STATE_HOME"
+    ],
+    "masked": [
+      "/home",
+      "/run/user",
+      "/opt"
+    ],
     "model": "scripts/model-stub on 127.0.0.1 with a placeholder key",
     "namespaces": [
       "user",
@@ -20,6 +41,14 @@
       "pid"
     ],
     "network": "loopback only",
+    "network_probe": {
+      "results": [
+        "unreachable"
+      ],
+      "target": "1.1.1.1:443"
+    },
+    "paths": "a private tmpfs at /tmp holds the workspace (/tmp/capture/ws), the CLI (/tmp/capture/bin), the stub and the HOME and XDG roots, so no captured screen or process argument shows the host layout",
+    "setup": "a failing loopback or /proc mount fails the scenario",
     "updates": "OPENCODE_DISABLE_AUTOUPDATE=1"
   },
   "releases": {
@@ -269,7 +298,8 @@
             ],
             "requests": 2,
             "screens": [
-              "screen-asked.txt"
+              "screen-asked.txt",
+              "screen-question.txt"
             ]
           },
           "60": {
@@ -330,12 +360,106 @@
             ]
           }
         },
+        "session-bare-create": {
+          "100": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt"
+            ]
+          }
+        },
+        "session-bare-resume": {
+          "100": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          }
+        },
         "session-create": {
           "100": {
             "fields": {
               "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
               "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id"
+              "strategy": "ses-prefixed-create"
             },
             "processes": [
               "processes-create.json"
@@ -349,7 +473,7 @@
             "fields": {
               "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
               "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id"
+              "strategy": "ses-prefixed-create"
             },
             "processes": [
               "processes-create.json"
@@ -363,7 +487,7 @@
             "fields": {
               "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
               "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id"
+              "strategy": "ses-prefixed-create"
             },
             "processes": [
               "processes-create.json"
@@ -379,12 +503,13 @@
             "fields": {
               "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
               "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -394,12 +519,13 @@
             "fields": {
               "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
               "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -409,12 +535,13 @@
             "fields": {
               "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
               "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -426,12 +553,13 @@
             "fields": {
               "db_sessions": "ses_a000000000004000800000000000000b capture title;",
               "session": "ses_a000000000004000800000000000000b",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -441,12 +569,13 @@
             "fields": {
               "db_sessions": "ses_a000000000004000800000000000000b capture title;",
               "session": "ses_a000000000004000800000000000000b",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -456,12 +585,13 @@
             "fields": {
               "db_sessions": "ses_a000000000004000800000000000000b capture title;",
               "session": "ses_a000000000004000800000000000000b",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -475,9 +605,7 @@
             },
             "processes": [],
             "requests": 0,
-            "screens": [
-              "screen-version.txt"
-            ]
+            "screens": []
           },
           "20": {
             "fields": {
@@ -485,9 +613,7 @@
             },
             "processes": [],
             "requests": 0,
-            "screens": [
-              "screen-version.txt"
-            ]
+            "screens": []
           },
           "60": {
             "fields": {
@@ -495,9 +621,7 @@
             },
             "processes": [],
             "requests": 0,
-            "screens": [
-              "screen-version.txt"
-            ]
+            "screens": []
           }
         },
         "working": {
@@ -796,7 +920,8 @@
             ],
             "requests": 2,
             "screens": [
-              "screen-asked.txt"
+              "screen-asked.txt",
+              "screen-question.txt"
             ]
           },
           "60": {
@@ -857,26 +982,26 @@
             ]
           }
         },
-        "session-create": {
+        "session-bare-create": {
           "100": {
             "fields": {
-              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
-              "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id"
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
             },
             "processes": [
               "processes-create.json"
             ],
-            "requests": 2,
+            "requests": 0,
             "screens": [
               "screen-create.txt"
             ]
           },
           "20": {
             "fields": {
-              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a ;",
-              "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id"
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
             },
             "processes": [
               "processes-create.json"
@@ -888,9 +1013,103 @@
           },
           "60": {
             "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt"
+            ]
+          }
+        },
+        "session-bare-resume": {
+          "100": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "",
+              "session": "0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42",
+              "strategy": "bare-resume"
+            },
+            "processes": [
+              "processes-create.json",
+              "processes-resume.json"
+            ],
+            "requests": 0,
+            "screens": [
+              "screen-create.txt",
+              "screen-resume.txt"
+            ]
+          }
+        },
+        "session-create": {
+          "100": {
+            "fields": {
               "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
               "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id"
+              "strategy": "ses-prefixed-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "20": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-create"
+            },
+            "processes": [
+              "processes-create.json"
+            ],
+            "requests": 2,
+            "screens": [
+              "screen-create.txt"
+            ]
+          },
+          "60": {
+            "fields": {
+              "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
+              "session": "ses_a0000000-0000-4000-8000-00000000000a",
+              "strategy": "ses-prefixed-create"
             },
             "processes": [
               "processes-create.json"
@@ -906,12 +1125,13 @@
             "fields": {
               "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
               "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -921,12 +1141,13 @@
             "fields": {
               "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
               "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -936,12 +1157,13 @@
             "fields": {
               "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
               "session": "ses_a0000000-0000-4000-8000-00000000000a",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -953,12 +1175,13 @@
             "fields": {
               "db_sessions": "ses_a000000000004000800000000000000b capture title;",
               "session": "ses_a000000000004000800000000000000b",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -968,12 +1191,13 @@
             "fields": {
               "db_sessions": "ses_a000000000004000800000000000000b capture title;",
               "session": "ses_a000000000004000800000000000000b",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -983,12 +1207,13 @@
             "fields": {
               "db_sessions": "ses_a000000000004000800000000000000b capture title;",
               "session": "ses_a000000000004000800000000000000b",
-              "strategy": "assigned-id-resume"
+              "strategy": "ses-prefixed-resume"
             },
             "processes": [
-              "processes-create.json"
+              "processes-create.json",
+              "processes-resume.json"
             ],
-            "requests": 2,
+            "requests": 3,
             "screens": [
               "screen-create.txt",
               "screen-resume.txt"
@@ -1002,9 +1227,7 @@
             },
             "processes": [],
             "requests": 0,
-            "screens": [
-              "screen-version.txt"
-            ]
+            "screens": []
           },
           "20": {
             "fields": {
@@ -1012,9 +1235,7 @@
             },
             "processes": [],
             "requests": 0,
-            "screens": [
-              "screen-version.txt"
-            ]
+            "screens": []
           },
           "60": {
             "fields": {
@@ -1022,9 +1243,7 @@
             },
             "processes": [],
             "requests": 0,
-            "screens": [
-              "screen-version.txt"
-            ]
+            "screens": []
           }
         },
         "working": {
@@ -1077,5 +1296,9 @@
       },
       "version": "2.4.3"
     }
+  },
+  "supported": {
+    "below": "3.0.0",
+    "min": "2.2.5"
   }
 }

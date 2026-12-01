@@ -1,61 +1,61 @@
 {
   "cli": [
-    1047679,
-    1047712
+    3396086,
+    3396129
   ],
   "count": 4,
   "processes": [
     {
-      "args": "bash $CAPTURE/s/2.2.5/20/release-highlights/inner.sh --standalone",
+      "args": "/bin/bash --noprofile --norc $CAPTURE/s/2.2.5/20/release-highlights/inner.sh --standalone",
       "comm": "bash",
-      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child bash $CAPTURE/s/2.2.5/20/release-highlights/inner.sh --standalone",
-      "pgid": 1047653,
-      "pid": 1047661,
-      "ppid": 1047653,
-      "sid": 1047653
+      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child /usr/bin/env -i /bin/bash --noprofile --norc $CAPTURE/s/2.2.5/20/release-highlights/inner.sh --standalone",
+      "pgid": 3396010,
+      "pid": 3396025,
+      "ppid": 3396010,
+      "sid": 3396010
     },
     {
-      "args": "python3 -I $REPO/scripts/model-stub --port 18431 --script $CAPTURE/s/2.2.5/20/release-highlights/stub/script.json --log $CAPTURE/s/2.2.5/20/release-highlights/stub/requests.jsonl",
+      "args": "python3 -I /tmp/capture/stub/model-stub --port 18431 --script /tmp/capture/stub/script.json --log /tmp/capture/stub/requests.jsonl",
       "comm": "python3",
-      "parent_args": "bash $CAPTURE/s/2.2.5/20/release-highlights/inner.sh --standalone",
-      "pgid": 1047653,
-      "pid": 1047670,
-      "ppid": 1047661,
-      "sid": 1047653
+      "parent_args": "/bin/bash --noprofile --norc $CAPTURE/s/2.2.5/20/release-highlights/inner.sh --standalone",
+      "pgid": 3396010,
+      "pid": 3396054,
+      "ppid": 3396025,
+      "sid": 3396010
     },
     {
-      "args": "$CAPTURE/prefix/2.2.5/opencode --standalone",
+      "args": "/tmp/capture/bin/opencode --standalone",
       "comm": "opencode",
-      "parent_args": "bash $CAPTURE/s/2.2.5/20/release-highlights/inner.sh --standalone",
-      "pgid": 1047653,
-      "pid": 1047679,
-      "ppid": 1047661,
-      "sid": 1047653
+      "parent_args": "/bin/bash --noprofile --norc $CAPTURE/s/2.2.5/20/release-highlights/inner.sh --standalone",
+      "pgid": 3396010,
+      "pid": 3396086,
+      "ppid": 3396025,
+      "sid": 3396010
     },
     {
-      "args": "$CAPTURE/prefix/2.2.5/opencode serve --stdio --port 0",
+      "args": "/tmp/capture/bin/opencode serve --stdio --port 0",
       "comm": "opencode",
-      "parent_args": "$CAPTURE/prefix/2.2.5/opencode --standalone",
-      "pgid": 1047712,
-      "pid": 1047712,
-      "ppid": 1047679,
-      "sid": 1047712
+      "parent_args": "/tmp/capture/bin/opencode --standalone",
+      "pgid": 3396129,
+      "pid": 3396129,
+      "ppid": 3396086,
+      "sid": 3396129
     }
   ],
   "pty_daemons": [],
-  "root_pid": 1047653,
+  "root_pid": 3396010,
   "serve_service": [],
   "serve_stdio": [
-    1047712
+    3396129
   ],
   "sessions": {
-    "1047653": [
-      1047661,
-      1047670,
-      1047679
+    "3396010": [
+      3396025,
+      3396054,
+      3396086
     ],
-    "1047712": [
-      1047712
+    "3396129": [
+      3396129
     ]
   }
 }

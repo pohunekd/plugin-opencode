@@ -21,9 +21,9 @@
              ┃         Poimandres, Oxocarbon, Sakura, Espresso, Witch Hazel,
              ┃  Ask    E-Ink, and Dune, and calibrates all 35 existing non-
              ┃         default themes for WCAG 2.2 contrast.
-             ┃  Buil
+             ┃
              ╹▀▀▀▀▀▀   OpenMono Default Font                                    ▀▀▀▀▀▀▀▀
-             /…/ca…/   Code blocks and the built-in terminal in Desktop now     commands
+             /tmp/ca   Code blocks and the built-in terminal in Desktop now     commands
                        use OpenMono with bundled Nerd Font icons by default.
                        Existing custom font settings stay unchanged.
 

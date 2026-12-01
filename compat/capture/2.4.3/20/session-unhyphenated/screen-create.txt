@@ -6,8 +6,8 @@
 
     capture reply
 
-    Build · 44ms ·
-    1250.0 tok/s
+    Build · 49ms ·
+    1000.0 tok/s
 
 
 
@@ -36,5 +36,5 @@
  ┃
  ┃ Stub model
  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
- /…/sess…/ws:main
+ /…/capt…/ws:main
 

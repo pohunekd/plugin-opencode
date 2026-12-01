@@ -2,10 +2,11 @@
   "fields": {
     "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
     "session": "ses_a0000000-0000-4000-8000-00000000000a",
-    "strategy": "assigned-id-resume"
+    "strategy": "ses-prefixed-resume"
   },
   "processes": [
-    "processes-create.json"
+    "processes-create.json",
+    "processes-resume.json"
   ],
   "raw": [
     "raw-create.json",
@@ -21,7 +22,12 @@
     {
       "kind": "text",
       "reply": 1,
-      "tools": 13
+      "tools": 12
+    },
+    {
+      "kind": "text",
+      "reply": 1,
+      "tools": 12
     }
   ],
   "scenario": "session-resume",

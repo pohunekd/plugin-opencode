@@ -6,15 +6,15 @@
 
      capture reply
 
-     Build · Stub model · 68ms · 111.1 tok/s
+     Build · Stub model · 44ms · 200.0 tok/s
 
+  ┃
+  ┃  second turn
+  ┃
 
+     capture reply
 
-
-
-
-
-
+     Build · Stub model · 40ms · 238.1 tok/s
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · Stub model Stub
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/t/repository-only/capture/s/2.2.5/100/session-resume/ws:main  15 (0%)  ctrl+p commands
+  /tmp/capture/ws:main                                                    15 (0%)  ctrl+p commands
 

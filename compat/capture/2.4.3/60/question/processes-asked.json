@@ -1,61 +1,61 @@
 {
   "cli": [
-    1335468,
-    1335539
+    2892053,
+    2892115
   ],
   "count": 4,
   "processes": [
     {
-      "args": "bash $CAPTURE/s/2.4.3/60/question/inner.sh --standalone",
+      "args": "/bin/bash --noprofile --norc $CAPTURE/s/2.4.3/60/question/inner.sh --standalone",
       "comm": "bash",
-      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child bash $CAPTURE/s/2.4.3/60/question/inner.sh --standalone",
-      "pgid": 1335341,
-      "pid": 1335365,
-      "ppid": 1335341,
-      "sid": 1335341
+      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child /usr/bin/env -i /bin/bash --noprofile --norc $CAPTURE/s/2.4.3/60/question/inner.sh --standalone",
+      "pgid": 2891983,
+      "pid": 2891993,
+      "ppid": 2891983,
+      "sid": 2891983
     },
     {
-      "args": "python3 -I $REPO/scripts/model-stub --port 18431 --script $CAPTURE/s/2.4.3/60/question/stub/script.json --log $CAPTURE/s/2.4.3/60/question/stub/requests.jsonl",
+      "args": "python3 -I /tmp/capture/stub/model-stub --port 18431 --script /tmp/capture/stub/script.json --log /tmp/capture/stub/requests.jsonl",
       "comm": "python3",
-      "parent_args": "bash $CAPTURE/s/2.4.3/60/question/inner.sh --standalone",
-      "pgid": 1335341,
-      "pid": 1335373,
-      "ppid": 1335365,
-      "sid": 1335341
+      "parent_args": "/bin/bash --noprofile --norc $CAPTURE/s/2.4.3/60/question/inner.sh --standalone",
+      "pgid": 2891983,
+      "pid": 2892028,
+      "ppid": 2891993,
+      "sid": 2891983
     },
     {
-      "args": "$CAPTURE/prefix/2.4.3/opencode --standalone",
+      "args": "/tmp/capture/bin/opencode --standalone",
       "comm": "opencode",
-      "parent_args": "bash $CAPTURE/s/2.4.3/60/question/inner.sh --standalone",
-      "pgid": 1335341,
-      "pid": 1335468,
-      "ppid": 1335365,
-      "sid": 1335341
+      "parent_args": "/bin/bash --noprofile --norc $CAPTURE/s/2.4.3/60/question/inner.sh --standalone",
+      "pgid": 2891983,
+      "pid": 2892053,
+      "ppid": 2891993,
+      "sid": 2891983
     },
     {
-      "args": "$CAPTURE/prefix/2.4.3/opencode serve --stdio --port 0",
+      "args": "/tmp/capture/bin/opencode serve --stdio --port 0",
       "comm": "opencode",
-      "parent_args": "$CAPTURE/prefix/2.4.3/opencode --standalone",
-      "pgid": 1335539,
-      "pid": 1335539,
-      "ppid": 1335468,
-      "sid": 1335539
+      "parent_args": "/tmp/capture/bin/opencode --standalone",
+      "pgid": 2892115,
+      "pid": 2892115,
+      "ppid": 2892053,
+      "sid": 2892115
     }
   ],
   "pty_daemons": [],
-  "root_pid": 1335341,
+  "root_pid": 2891983,
   "serve_service": [],
   "serve_stdio": [
-    1335539
+    2892115
   ],
   "sessions": {
-    "1335341": [
-      1335365,
-      1335373,
-      1335468
+    "2891983": [
+      2891993,
+      2892028,
+      2892053
     ],
-    "1335539": [
-      1335539
+    "2892115": [
+      2892115
     ]
   }
 }

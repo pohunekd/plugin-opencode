@@ -1,8 +1,8 @@
 {
   "fields": {
-    "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a ;",
+    "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a capture title;",
     "session": "ses_a0000000-0000-4000-8000-00000000000a",
-    "strategy": "assigned-id"
+    "strategy": "ses-prefixed-create"
   },
   "processes": [
     "processes-create.json"
@@ -11,7 +11,18 @@
     "raw-create.json"
   ],
   "release": "2.4.3",
-  "requests": [],
+  "requests": [
+    {
+      "kind": "text",
+      "reply": 0,
+      "tools": 0
+    },
+    {
+      "kind": "text",
+      "reply": 1,
+      "tools": 12
+    }
+  ],
   "scenario": "session-create",
   "screens": [
     "screen-create.txt"

@@ -5,9 +5,15 @@
 # descriptor's `version_probe` range. Every `integrity` is the npm registry
 # digest of that tarball (`dist.integrity`, sha512 base64) and every
 # `bin.sha256` is the digest of the binary the tarball ships. The capture kit
-# and `scripts/install-upstream.sh` check both before they trust a binary.
+# and `scripts/install-upstream.sh` check both before they trust a binary; the
+# `@opencode/cli` digest is informational (the kit installs the platform
+# package, not the wrapper) and is kept so the wrapper release is pinned too.
 release=2.4.3
 old_release=2.2.5
+# The range the descriptor's `version_probe` declares and the lock records; a
+# script check keeps the two equal (`scripts/check-lock`).
+supported_min=2.2.5
+supported_below=3.0.0
 
 @opencode/cli.integrity=sha512-W3QV1pej7QGMHGO39GtX43gu1SQj/SkEL/ZSU8ErpqA4UFDZ+llA1Ah55LldHHDyeJvmi1rFlJ+XBFs0Byi0Yg==
 @opencode/cli-linux-x64.integrity=sha512-omqmwxOaacxdw7hsHRZ2d7MX6ivX0iUUBX3WxUIrCXwcliFW9xcnkj86Mn+Cd4PMnc1ACqMKDcOJKjVEIO8NaA==

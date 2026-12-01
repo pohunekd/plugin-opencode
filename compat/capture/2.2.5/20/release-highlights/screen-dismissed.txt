@@ -22,9 +22,9 @@
  ┃
  ┃ Ask anything… "
  ┃
- ┃ Iceman Con…
+ ┃ Big Pickle
  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
- /…/releas…/ws:main
+ /…/capture/ws:main
 
 
 

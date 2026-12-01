@@ -23,7 +23,8 @@
   ],
   "scenario": "question",
   "screens": [
-    "screen-asked.txt"
+    "screen-asked.txt",
+    "screen-question.txt"
   ],
   "width": 20
 }

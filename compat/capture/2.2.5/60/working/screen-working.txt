@@ -1,4 +1,4 @@
- ⠙ capture title                 +
+ ⠹ capture title                 +
 
   ┃
   ┃  say something
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · Stub model Stub
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-   ■■■⬝⬝⬝⬝⬝esc ...rrupt  shift+tab agents  ctrl+p commands
+   ■■■■⬝⬝⬝⬝esc ...rrupt  shift+tab agents  ctrl+p commands
 

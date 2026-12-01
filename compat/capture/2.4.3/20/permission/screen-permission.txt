@@ -5,7 +5,7 @@
  ┃
 
  ┃
- ┃  ⠙ echo captur
+ ┃  ⠹ echo captur
  ┃    e-tool
  ┃
 

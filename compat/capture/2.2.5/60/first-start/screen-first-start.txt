@@ -22,9 +22,9 @@
   ┃
   ┃  Ask anything… "Fix a TODO in the codebase"
   ┃
-  ┃  Build · Iceman Contributor Free OpenCode Go
+  ┃  Build · Big Pickle OpenCode
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/first-sta…/ws:main  shift+tab agents  ctrl+p commands
+  /tmp/capture/ws:main   shift+tab agents  ctrl+p commands
 
 
 

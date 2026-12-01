@@ -6,15 +6,15 @@
 
      capture reply
 
-     Build · Stub model · 61ms · 119.0 tok/s
+     Build · Stub model · 81ms · 87.7 tok/s
 
+  ┃
+  ┃  second turn
+  ┃
 
+     capture reply
 
-
-
-
-
-
+     Build · Stub model · 55ms · 178.6 tok/s
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · Stub model Stub
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/session-unhyphenat…/ws:main  15 (0%)  ctrl+p commands
+  /tmp/capture/ws:main            15 (0%)  ctrl+p commands
 
