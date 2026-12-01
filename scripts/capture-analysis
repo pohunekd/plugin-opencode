@@ -340,7 +340,7 @@ def lock(args):
             "entry": "the pane runs /usr/bin/env -i /bin/bash --noprofile --norc, so neither the caller's environment nor a shell startup file reaches it",
             "environment": "HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, XDG_STATE_HOME, XDG_RUNTIME_DIR, TMPDIR, OPENCODE_DISABLE_AUTOUPDATE, TERM, LANG, USER, LOGNAME and PATH only; a further name fails the scenario",
             "environment_names": environment_names,
-            "paths": "a private tmpfs at /tmp holds the workspace (/tmp/capture/ws), the CLI (/tmp/capture/bin), the stub and the HOME and XDG roots, so no captured screen or process argument shows the host layout",
+            "paths": "a private tmpfs at /tmp holds the workspace (/tmp/capture/ws), the CLI (/tmp/capture/bin), the stub, the status files (/tmp/capture/status) and the HOME and XDG roots; the scenario and the CLI are bound into it before /home, /run/user and /opt are masked, so a scratch root below /home binds too and no captured screen or process argument shows the host layout",
             "masked": ["/home", "/run/user", "/opt"],
             "network_probe": {
                 "target": "1.1.1.1:443",
@@ -348,7 +348,7 @@ def lock(args):
             },
             "model": "scripts/model-stub on 127.0.0.1 with a placeholder key",
             "updates": "OPENCODE_DISABLE_AUTOUPDATE=1",
-            "setup": "a failing loopback or /proc mount fails the scenario",
+            "setup": "a failing loopback probe, /proc, /tmp or bind mount, or a missing prerequisite, ends the scenario with capture: setup failed: <step> and a non-zero exit, and the run exits non-zero",
         },
     }
     for release in releases:

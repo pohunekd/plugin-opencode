@@ -47,8 +47,8 @@
       ],
       "target": "1.1.1.1:443"
     },
-    "paths": "a private tmpfs at /tmp holds the workspace (/tmp/capture/ws), the CLI (/tmp/capture/bin), the stub and the HOME and XDG roots, so no captured screen or process argument shows the host layout",
-    "setup": "a failing loopback or /proc mount fails the scenario",
+    "paths": "a private tmpfs at /tmp holds the workspace (/tmp/capture/ws), the CLI (/tmp/capture/bin), the stub, the status files (/tmp/capture/status) and the HOME and XDG roots; the scenario and the CLI are bound into it before /home, /run/user and /opt are masked, so a scratch root below /home binds too and no captured screen or process argument shows the host layout",
+    "setup": "a failing loopback probe, /proc, /tmp or bind mount, or a missing prerequisite, ends the scenario with capture: setup failed: <step> and a non-zero exit, and the run exits non-zero",
     "updates": "OPENCODE_DISABLE_AUTOUPDATE=1"
   },
   "releases": {

@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Scripted check of the capture namespace setup.
+
+Proves two things about `scripts/capture`, without running a release: a
+scratch root below `/home` (the default `.capture` of a checkout there) binds
+and the scenario runs, and a broken setup ends with `capture: setup failed:
+<step>` and a non-zero exit instead of an error screen that could pass for
+captured output.
+
+It emits the real setup script with `scripts/capture --emit-inner` and runs it
+in the same user, mount, network and PID namespaces the kit uses, against a
+throwaway scenario and a fake CLI. Needs the kit's own prerequisites:
+unprivileged user namespaces, `ip`, `mount`, `python3` and `bash`.
+
+    scripts/check-capture-isolation [--root DIR] [--keep]
+"""
+
+import argparse
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = HERE.parent
+CAPTURE = HERE / "capture"
+EXPECTED_ENVIRONMENT = (
+    "HOME LANG LOGNAME OPENCODE_DISABLE_AUTOUPDATE PATH TERM TMPDIR USER "
+    "XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_RUNTIME_DIR XDG_STATE_HOME"
+)
+
+
+def die(message):
+    print(f"check-capture-isolation: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def require_tools():
+    missing = [tool for tool in ("bash", "ip", "mount", "python3", "unshare") if not shutil.which(tool)]
+    if missing:
+        die(f"missing tools: {' '.join(missing)}")
+
+
+def make_scenario(s):
+    for name in ("home", "config", "data", "cache", "state", "run", "tmp", "ws", "stub"):
+        (s / name).mkdir(parents=True, exist_ok=True)
+    shutil.copy2(HERE / "model-stub", s / "stub" / "model-stub")
+    os.chmod(s / "stub" / "model-stub", 0o755)
+    (s / "stub" / "script.json").write_text("[]\n", encoding="utf-8")
+    (s / "stub" / "requests.jsonl").write_text("", encoding="utf-8")
+    (s / "ws" / "README.md").write_text("# capture workspace\n", encoding="utf-8")
+
+
+def make_prefix(p):
+    p.mkdir(parents=True, exist_ok=True)
+    binary = p / "opencode"
+    binary.write_text("#!/bin/sh\nprintf 'fake-opencode\\n'\n", encoding="utf-8")
+    os.chmod(binary, 0o755)
+
+
+def emit(scenario, prefix, output):
+    result = subprocess.run(
+        [str(CAPTURE), "--emit-inner", str(scenario), str(prefix)],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        die(f"--emit-inner failed: {result.stderr.strip()}")
+    output.write_text(result.stdout, encoding="utf-8")
+    return output
+
+
+def run_namespaces(script, home_stage=None):
+    """Runs the setup script in the kit's namespaces. With `home_stage`, that
+    tree is mounted at `/home` first, so `/home/...` is a real scratch root."""
+    inner = (
+        'if [ -n "$1" ]; then\n'
+        '  mount --bind "$1" /home || { echo "check-capture-isolation: cannot bind $1 at /home" >&2; exit 1; }\n'
+        "fi\n"
+        'exec /usr/bin/env -i /bin/bash --noprofile --norc "$2"\n'
+    )
+    command = [
+        "unshare",
+        "--user",
+        "--map-root-user",
+        "--mount",
+        "--net",
+        "--pid",
+        "--fork",
+        "--kill-child",
+        "/bin/bash",
+        "--noprofile",
+        "--norc",
+        "-c",
+        inner,
+        "_",
+        str(home_stage or ""),
+        str(script),
+    ]
+    return subprocess.run(command, capture_output=True, text=True)
+
+
+def marker(scenario):
+    """The setup status: through the private /tmp view, or beside the scenario
+    for a failure before that bind."""
+    for path in (scenario / "tmp" / "setup.txt", scenario / "setup.txt"):
+        if path.is_file():
+            return path
+    return None
+
+
+def check_setup(label, scenario, result):
+    problems = []
+    if result.returncode != 0:
+        problems.append(f"the {label} run exited {result.returncode}")
+        problems.append(f"stderr: {result.stderr.strip()[-800:]}")
+    if "fake-opencode" not in result.stdout:
+        problems.append(f"the {label} run did not reach the CLI")
+    setup = marker(scenario)
+    if setup is None or setup.read_text(encoding="utf-8").strip() != "ok":
+        problems.append(f"the {label} run left no ok setup marker")
+    names = scenario / "tmp" / "env-names.txt"
+    got = " ".join(names.read_text(encoding="utf-8").split()) if names.is_file() else ""
+    if got != EXPECTED_ENVIRONMENT:
+        problems.append(f"the {label} environment is [{got}]")
+    network = scenario / "network.txt"
+    if not network.is_file() or not network.read_text(encoding="utf-8").startswith("unreachable"):
+        problems.append(f"the {label} network probe did not record the loopback-only result")
+    return problems
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", default=str(REPO / ".capture"), help="scratch root")
+    parser.add_argument("--keep", action="store_true", help="keep the scratch tree")
+    args = parser.parse_args()
+
+    require_tools()
+    stage = pathlib.Path(args.root).resolve() / "setup-check"
+    shutil.rmtree(stage, ignore_errors=True)
+    stage.mkdir(parents=True)
+
+    try:
+        prefix = stage / "prefix"
+        make_prefix(prefix)
+
+        plain = stage / "plain" / "scn"
+        make_scenario(plain)
+        plain_result = run_namespaces(emit(plain, prefix, stage / "inner-plain.sh"))
+        problems = check_setup("plain", plain, plain_result)
+
+        # The /home case: the same tree reached as `/home/plain/scn`, exactly
+        # like a checkout whose default `.capture` sits below /home. The setup
+        # binds from there and only then masks /home.
+        home = stage / "home" / "scn"
+        make_scenario(home)
+        home_result = run_namespaces(
+            emit(pathlib.Path("/home/home/scn"), pathlib.Path("/home/prefix"), stage / "inner-home.sh"),
+            home_stage=stage,
+        )
+        problems += check_setup("home", home, home_result)
+
+        # The failure case: a source that is gone must fail the setup loudly,
+        # name the step, and leave a failed marker instead of an ok one.
+        gone = stage / "gone" / "scn"
+        make_scenario(gone)
+        gone_script = emit(gone, prefix, stage / "inner-gone.sh")
+        shutil.rmtree(gone / "ws")
+        gone_result = run_namespaces(gone_script)
+        if gone_result.returncode == 0:
+            problems.append("a missing scenario subdir did not fail the setup")
+        if "capture: setup failed:" not in gone_result.stderr:
+            problems.append(f"the failed setup did not explain itself: {gone_result.stderr.strip()[-400:]}")
+        if "the workspace" not in gone_result.stderr:
+            problems.append("the failed setup did not name the step it failed at")
+        marker_path = marker(gone)
+        if marker_path is None or not marker_path.read_text(encoding="utf-8").startswith("failed:"):
+            problems.append("the failed setup left no failed marker")
+
+        if problems:
+            print("check-capture-isolation: FAILED")
+            for problem in problems:
+                print(f"  {problem}")
+            return 1
+        print(
+            "check-capture-isolation ok: a plain and a /home-rooted scratch root both "
+            "set up and reached the CLI, and a broken setup failed loudly"
+        )
+        return 0
+    finally:
+        if args.keep:
+            print(f"check-capture-isolation: kept {stage}", file=sys.stderr)
+        else:
+            shutil.rmtree(stage, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

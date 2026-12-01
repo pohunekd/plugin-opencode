@@ -35,9 +35,31 @@ jobs:
     permissions:
       contents: read
 
+  evidence:
+    name: evidence gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the plugin repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # The committed evidence must not name a host path, the descriptor, the
+      # upstream lock and the compatibility lock must agree, and the scanner
+      # must still catch the abbreviated paths it was widened for. The scripts
+      # are checked in beside the package, so no pin or allowlist changes.
+      - name: Check the evidence, the lock and the evidence scanner
+        run: |
+          set -euo pipefail
+          scripts/check-evidence
+          scripts/check-lock
+          scripts/check-evidence-selftest
+
   daily-failure:
     name: report a failing daily run
-    needs: plugin-ci
+    needs: [plugin-ci, evidence]
     # Only the scheduled run files an issue, and only when the CI failed.
     if: github.event_name == 'schedule' && failure()
     runs-on: ubuntu-24.04

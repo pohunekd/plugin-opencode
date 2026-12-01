@@ -62,17 +62,23 @@ scripts/capture --corpus-only         # re-derive corpus/ and the lock from the 
 Every scenario starts the pane as `/usr/bin/env -i /bin/bash --noprofile
 --norc`, so neither the caller's environment nor a shell startup file reaches
 the CLI, in an unprivileged user, mount, network and PID namespace with
-loopback only. Inside the namespace the host `HOME`, `/run/user` and `/opt` are
-masked, and a private tmpfs at `/tmp` carries the whole scenario: the workspace
-at `/tmp/capture/ws`, the CLI at `/tmp/capture/bin`, the model stub at
-`/tmp/capture/stub`, and the `HOME`, `XDG_*` and `TMPDIR` roots below `/tmp`.
+loopback only. Inside the namespace a private tmpfs at `/tmp` carries the whole
+scenario: the workspace at `/tmp/capture/ws`, the CLI at `/tmp/capture/bin`,
+the model stub at `/tmp/capture/stub`, the status files at
+`/tmp/capture/status`, and the `HOME`, `XDG_*` and `TMPDIR` roots below `/tmp`. The
+scenario and the CLI are bound into that tree *before* the host `HOME`,
+`/run/user` and `/opt` are masked, so a scratch root below `/home` - the default
+`.capture` of a checkout there - binds like any other.
 The environment the CLI runs with is exactly `HOME`, `XDG_CONFIG_HOME`,
 `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `XDG_RUNTIME_DIR`,
 `TMPDIR`, `OPENCODE_DISABLE_AUTOUPDATE`, `TERM`, `LANG`, `USER`, `LOGNAME` and
 `PATH`; the names are written to `env-names.txt` in every scenario and a
-further name fails the run. A failing loopback or `/proc` setup fails the
-scenario, and so does a connect to `1.1.1.1:443`, which is recorded as
-`network.txt`. The model is `scripts/model-stub` on `127.0.0.1` with a
+further name fails the run. Every setup step is fatal and names itself: a
+failed `ip link`, `/proc` or `/tmp` mount, bind mount or missing prerequisite
+ends the scenario with `capture: setup failed: <step>` and a non-zero exit, and
+the run stops, so a setup defect is never kept as evidence or mistaken for
+captured output. A connect to `1.1.1.1:443` also fails the scenario, which is
+recorded as `network.txt`. The model is `scripts/model-stub` on `127.0.0.1` with a
 placeholder key, so no real OpenCode configuration, credential or provider key
 is read, and the stub never logs message content.
 
@@ -131,6 +137,8 @@ archive="$(echo dist/*.tar.zst)"
 ../core/target/debug/pohunek-plugin-kit detect-check --dir package --corpus corpus
 scripts/check-lock
 scripts/check-evidence
+scripts/check-evidence-selftest
+scripts/check-capture-isolation
 mkdir -p release-dir
 cp ../core/target/debug/pohunek ../core/target/debug/pohunekd \
   ../core/target/debug/pohunek-sessiond release-dir/
@@ -145,9 +153,13 @@ release instead.
 
 `ci.yml` calls `zajca/pohunek/.github/workflows/plugin-ci.yml@<core tag>` with
 `core-tag` equal to that tag and passes `corpus-dir: corpus` and
-`upstream-install: scripts/install-upstream.sh`:
+`upstream-install: scripts/install-upstream.sh`. A second job, `evidence`,
+checks out the repository and runs `scripts/check-evidence`,
+`scripts/check-lock` and `scripts/check-evidence-selftest`, so a host path or a
+drifted lock fails the run even when the build rows pass:
 
 - pull requests and the daily schedule run the `release` and `nightly` rows;
+- `evidence` runs on every pull request, push to `main` and the daily schedule;
 - a failing daily run opens or updates one issue `daily CI failing`;
 - Linux jobs run on `ubuntu-24.04`, no cache is restored, and the token is
   read-only except `issues: write` in the `daily-failure` job.
@@ -164,8 +176,9 @@ actions):
 
 - branch protection on the default branch with these required checks (one per
   pull request row, x86_64 Linux):
-  `plugin-ci / plugin ci (release, x86_64-unknown-linux-gnu)` and
-  `plugin-ci / plugin ci (nightly, x86_64-unknown-linux-gnu)`;
+  `plugin-ci / plugin ci (release, x86_64-unknown-linux-gnu)`,
+  `plugin-ci / plugin ci (nightly, x86_64-unknown-linux-gnu)` and
+  `evidence / evidence gates`;
 - a `release` environment gating `v*` tags, with the tag rule `v*`;
 - immutable releases on;
 - the `.gitignore` entries for the local check artefacts;

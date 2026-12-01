@@ -12,12 +12,15 @@
 #
 #   scripts/capture [--root DIR] [--out DIR] [--widths "20 60 100"] [--only RE]
 #                  [--corpus-only]
+#   scripts/capture --emit-inner SCN PREFIX   # print the namespace setup script
 #
 # `--root` is the scratch tree (default `.capture` below the repository, which
 # `.gitignore` covers); `--out` is the repository the corpus and the evidence
 # are written into. Evidence lands in `compat/capture/<release>/...` and the
 # detection corpus in `corpus/`; `compat/compatibility-lock.json` records what
-# the run saw.
+# the run saw. `--emit-inner` prints the namespace setup script for a scenario
+# dir and a prefix without running a capture; `scripts/check-capture-isolation`
+# drives that script.
 #
 # Requires: bash 4+, tmux, curl, openssl, tar, git, ps, python3, unshare, ip.
 set -euo pipefail
@@ -32,6 +35,9 @@ HEIGHT=40
 ONLY=""
 # Re-derive the corpus and the lock from the evidence already on disk.
 CORPUS_ONLY=0
+# Set by `--emit-inner`: the scenario dir whose setup script is printed.
+EMIT_SCN=""
+EMIT_PREFIX=""
 # Loopback port of the model stub inside the namespace.
 STUB_PORT=18431
 # Placeholder provider key: the stub serves any bearer token and never logs it.
@@ -57,7 +63,7 @@ RAW_FILE=""
 FAILURES=()
 
 usage() {
-  sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -77,12 +83,20 @@ parse_args() {
       --widths) WIDTHS="$2"; shift 2 ;;
       --only) ONLY="$2"; shift 2 ;;
       --corpus-only) CORPUS_ONLY=1; shift ;;
+      --emit-inner) EMIT_SCN="$2"; EMIT_PREFIX="$3"; shift 3 ;;
       --help | -h) usage; exit 0 ;;
       *) die "unknown option $1 (try --help)" ;;
     esac
   done
   if [ -z "$ROOT" ]; then
     ROOT="$REPO_DIR/.capture"
+  fi
+  if [ -n "$EMIT_SCN" ]; then
+    case "$EMIT_SCN" in
+      /*) ;;
+      *) die "--emit-inner needs an absolute scenario dir" ;;
+    esac
+    return 0
   fi
   case "$ROOT" in
     /*) ;;
@@ -156,51 +170,79 @@ install_upstream() {
 
 # --- isolation -------------------------------------------------------------------
 
-# inner_script <scenario dir> <prefix>: the script the pane runs inside the
-# namespaces. The pane is started through `env -i` and `bash --noprofile
-# --norc`, so nothing of the caller's environment or shell startup reaches it.
-# Inside, the host home, `/run/user` and `/opt` are masked, a private tmpfs at
-# `/tmp` carries the whole scenario - the workspace at `/tmp/capture/ws`, the CLI
-# at `/tmp/capture/bin/opencode`, the stub at `/tmp/capture/stub` and the HOME and
-# XDG roots below `/tmp` - so neither a captured screen nor a process argument
-# ever shows the host layout. Loopback and `/proc` must succeed; the environment
-# names the run actually used are written to `env-names.txt`.
+# The script the pane runs inside the namespaces. The pane is started through
+# `env -i` and `bash --noprofile --norc`, so nothing of the caller's environment
+# or shell startup reaches it. Inside, a private tmpfs at `/tmp` carries the
+# whole scenario - the workspace at `/tmp/capture/ws`, the CLI at
+# `/tmp/capture/bin/opencode`, the stub at `/tmp/capture/stub`, the status
+# files at `/tmp/capture/status` and the HOME and XDG roots below `/tmp` - so
+# neither a captured screen nor a process argument ever shows the host layout.
+# The scenario and the CLI are bound into that tree *before* the host home,
+# `/run/user` and `/opt` are masked, so a scratch root below `/home` (the
+# default `.capture` of a checkout there) binds like any other. Every setup step
+# is fatal and names itself: a failed `ip link`, `/proc`, `/tmp` or bind mount
+# ends the scenario with `capture: setup failed: <step>` on stderr, a
+# `failed: <step>` marker and a non-zero exit, never with an error screen a
+# reader could mistake for captured output. The environment names the run
+# actually used are written to `env-names.txt`.
+#
+# inner_script <scenario dir> <prefix> [output path]: writes the script to the
+# path (default `<scenario dir>/inner.sh`) and prints that path. `--emit-inner`
+# passes `/dev/stdout` and returns the script without a path.
 inner_script() {
-  local s="$1" prefix="$2"
-  local path="$s/inner.sh"
+  local s="$1" prefix="$2" path="${3:-$1/inner.sh}"
   cat >"$path" <<INNER
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 
-ip link set lo up || { echo 'capture: loopback setup failed' >&2; exit 1; }
+# fail <step>: ends the scenario and says which step failed. The marker is
+# written beside the scenario first (the host collects it from there) and
+# through the private /tmp once the masks hide the scenario's host path.
+fail() {
+  printf 'capture: setup failed: %s\n' "\$1" >&2
+  if ! { printf 'failed: %s\n' "\$1" >'$s/setup.txt'; } 2>/dev/null; then
+    { printf 'failed: %s\n' "\$1" >/tmp/capture/status/setup.txt; } 2>/dev/null || true
+  fi
+  exit 1
+}
+
+ip link set lo up || fail 'ip link set lo up (the loopback interface)'
 # The namespace must have loopback only: a connect to a public address has to
 # fail, and the result is recorded so the claim is checkable from the evidence.
 if timeout 5 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' >/dev/null 2>&1; then
   printf 'reachable\n' >'$s/network.txt'
-  echo 'capture: the network namespace reaches 1.1.1.1:443' >&2
-  exit 1
+  fail 'the network namespace reaches 1.1.1.1:443'
 fi
 printf 'unreachable: 1.1.1.1:443 refused from the namespace\n' >'$s/network.txt'
-mount -t proc proc /proc || { echo 'capture: /proc mount failed' >&2; exit 1; }
-mount -t tmpfs tmpfs /home || { echo 'capture: cannot mask /home' >&2; exit 1; }
-mount -t tmpfs tmpfs /opt || { echo 'capture: cannot mask /opt' >&2; exit 1; }
-if [ -d /run/user ]; then
-  mount -t tmpfs tmpfs /run/user || { echo 'capture: cannot mask /run/user' >&2; exit 1; }
-fi
-mount -t tmpfs tmpfs /tmp || { echo 'capture: cannot mount the private /tmp' >&2; exit 1; }
+mount -t proc proc /proc || fail 'mount -t proc proc /proc'
+mount -t tmpfs tmpfs /tmp || fail 'mount -t tmpfs tmpfs /tmp (the private /tmp)'
+mkdir -p /tmp/capture/ws /tmp/capture/bin /tmp/capture/stub /tmp/capture/status \\
+  /tmp/home /tmp/xdg/config /tmp/xdg/data /tmp/xdg/cache /tmp/xdg/state /tmp/run \\
+  || fail 'mkdir -p under /tmp (the capture tree)'
 
-mkdir -p /tmp/capture/ws /tmp/capture/bin /tmp/capture/stub \\
-  /tmp/home /tmp/xdg/config /tmp/xdg/data /tmp/xdg/cache /tmp/xdg/state /tmp/run
-mount --bind '$s/ws' /tmp/capture/ws || { echo 'capture: cannot bind the workspace' >&2; exit 1; }
-mount --bind '$prefix' /tmp/capture/bin || { echo 'capture: cannot bind the CLI' >&2; exit 1; }
-mount --bind '$s/stub' /tmp/capture/stub || { echo 'capture: cannot bind the stub' >&2; exit 1; }
-mount --bind '$s/home' /tmp/home || exit 1
-mount --bind '$s/config' /tmp/xdg/config || exit 1
-mount --bind '$s/data' /tmp/xdg/data || exit 1
-mount --bind '$s/cache' /tmp/xdg/cache || exit 1
-mount --bind '$s/state' /tmp/xdg/state || exit 1
-mount --bind '$s/run' /tmp/run || exit 1
+# Bind the scenario and the CLI first, while their host paths are still
+# reachable: the masks below replace /home, and a source that is masked first
+# can no longer be bound. The scenario's own tmp dir carries the status files
+# the host collects after the masks (env-names.txt, setup.txt), so the CLI never
+# sees the rest of the scenario.
+mount --bind '$s/tmp' /tmp/capture/status || fail "mount --bind $s/tmp -> /tmp/capture/status (the status dir)"
+mount --bind '$s/ws' /tmp/capture/ws || fail "mount --bind $s/ws -> /tmp/capture/ws (the workspace)"
+mount --bind '$prefix' /tmp/capture/bin || fail "mount --bind $prefix -> /tmp/capture/bin (the CLI)"
+mount --bind '$s/stub' /tmp/capture/stub || fail "mount --bind $s/stub -> /tmp/capture/stub (the model stub)"
+mount --bind '$s/home' /tmp/home || fail "mount --bind $s/home -> /tmp/home (the HOME root)"
+mount --bind '$s/config' /tmp/xdg/config || fail "mount --bind $s/config -> /tmp/xdg/config"
+mount --bind '$s/data' /tmp/xdg/data || fail "mount --bind $s/data -> /tmp/xdg/data"
+mount --bind '$s/cache' /tmp/xdg/cache || fail "mount --bind $s/cache -> /tmp/xdg/cache"
+mount --bind '$s/state' /tmp/xdg/state || fail "mount --bind $s/state -> /tmp/xdg/state"
+mount --bind '$s/run' /tmp/run || fail "mount --bind $s/run -> /tmp/run (the XDG runtime root)"
+
+# Only now mask the host layout.
+mount -t tmpfs tmpfs /home || fail 'mount -t tmpfs tmpfs /home (the mask)'
+mount -t tmpfs tmpfs /opt || fail 'mount -t tmpfs tmpfs /opt (the mask)'
+if [ -d /run/user ]; then
+  mount -t tmpfs tmpfs /run/user || fail 'mount -t tmpfs tmpfs /run/user (the mask)'
+fi
 
 export HOME=/tmp/home \\
   XDG_CONFIG_HOME=/tmp/xdg/config \\
@@ -212,28 +254,33 @@ export HOME=/tmp/home \\
   OPENCODE_DISABLE_AUTOUPDATE=1 \\
   TERM=xterm-256color LANG=C.UTF-8 USER=capture LOGNAME=capture \\
   PATH=/tmp/capture/bin:/usr/local/bin:/usr/bin:/bin
-chmod 700 /tmp/run
+chmod 700 /tmp/run || fail 'chmod 700 /tmp/run (the XDG runtime root)'
 
 # The names this generation really carries, recorded for the lock and the docs,
 # and held against the list the kit sets: a variable the caller's environment
 # leaked in fails the scenario instead of documenting an isolation it lost.
 /usr/bin/env | sed 's/=.*//' | grep -v -x -e PWD -e OLDPWD -e SHLVL -e _ | sort -u \\
-  >'$s/env-names.txt'
+  >/tmp/capture/status/env-names.txt || fail 'write env-names.txt'
 expected='HOME LANG LOGNAME OPENCODE_DISABLE_AUTOUPDATE PATH TERM TMPDIR USER XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_RUNTIME_DIR XDG_STATE_HOME'
-actual=\$(tr '\\n' ' ' <'$s/env-names.txt' | sed 's/ *$//')
+actual=\$(tr '\\n' ' ' </tmp/capture/status/env-names.txt | sed 's/ *$//')
 if [ "\$actual" != "\$expected" ]; then
-  echo "capture: the environment is not the declared one: got [\$actual]" >&2
-  exit 1
+  fail "the environment is not the declared one: got [\$actual]"
 fi
 
 python3 -I /tmp/capture/stub/model-stub --port $STUB_PORT \\
   --script /tmp/capture/stub/script.json \\
-  --log /tmp/capture/stub/requests.jsonl 2>'$s/stub/stub.err' &
+  --log /tmp/capture/stub/requests.jsonl 2>/tmp/capture/stub/stub.err &
 stub_pid=\$!
+stub_up=0
 for _ in \$(seq 1 100); do
-  (exec 3<>/dev/tcp/127.0.0.1/$STUB_PORT) 2>/dev/null && break
+  if (exec 3<>/dev/tcp/127.0.0.1/$STUB_PORT) 2>/dev/null; then
+    stub_up=1
+    break
+  fi
   sleep 0.1
 done
+[ "\$stub_up" = 1 ] || fail "the model stub did not accept a connection on 127.0.0.1:$STUB_PORT"
+printf 'ok\n' >/tmp/capture/status/setup.txt || fail 'write setup.txt'
 
 cd /tmp/capture/ws
 status=0
@@ -241,6 +288,9 @@ status=0
 kill "\$stub_pid" 2>/dev/null || true
 exit "\$status"
 INNER
+  if [ "$path" = /dev/stdout ]; then
+    return 0
+  fi
   chmod +x "$path"
   printf '%s\n' "$path"
 }
@@ -290,12 +340,64 @@ JSON
 
 tm() { tmux -L "$TMUX_SOCKET" -f /dev/null "$@"; }
 
+pane_dead() {
+  [ "$(tm display-message -p -t "$PTY_TARGET" '#{pane_dead}' 2>/dev/null || echo 0)" = 1 ]
+}
+
+# setup_marker <scenario dir>: the setup status file, through the private /tmp
+# view or beside the scenario for a failure before that bind. Prints nothing
+# (and returns 1) when the inner script left none.
+setup_marker() {
+  local s="$1"
+  if [ -s "$s/tmp/setup.txt" ]; then
+    printf '%s\n' "$s/tmp/setup.txt"
+  elif [ -s "$s/setup.txt" ]; then
+    printf '%s\n' "$s/setup.txt"
+  else
+    return 1
+  fi
+}
+
+# wait_setup <scenario dir> <timeout>: waits for the marker the inner script
+# writes when its setup succeeded. Returns 1 when the pane ended first or the
+# marker names a failed step, so a setup defect never becomes a captured screen.
+wait_setup() {
+  local s="$1" timeout="${2:-30}" start marker
+  start="$(python3 -I -c 'import time; print(time.monotonic())')"
+  while :; do
+    if marker="$(setup_marker "$s")"; then
+      [ "$(head -n 1 "$marker")" = ok ] && return 0
+      return 1
+    fi
+    if pane_dead; then
+      return 1
+    fi
+    if python3 -I -c "import sys, time; sys.exit(0 if time.monotonic() - $start > $timeout else 1)"; then
+      return 1
+    fi
+    sleep 0.1
+  done
+}
+
+# setup_reason <scenario dir>: what to report for a failed setup.
+setup_reason() {
+  local s="$1" marker
+  if marker="$(setup_marker "$s")"; then
+    head -n 1 "$marker"
+  else
+    printf '%s' 'the inner script left no setup status'
+  fi
+}
+
 # launch <scenario dir> <width> <inner script> [cli args...]
 launch() {
   local s="$1" width="$2" inner="$3" command
   shift 3
   RAW_FILE="$s/raw-$width.bin"
   : >"$RAW_FILE"
+  # A marker left by an earlier launch of the same scenario must not stand in
+  # for the setup of this one.
+  rm -f "$s/setup.txt" "$s/tmp/setup.txt"
   # The pane starts with an empty environment and a bash that reads no startup
   # file; everything the scenario needs is exported inside inner.sh.
   command="exec unshare --user --map-root-user --mount --net --pid --fork --kill-child /usr/bin/env -i /bin/bash --noprofile --norc $(printf '%q' "$inner")"
@@ -307,6 +409,13 @@ launch() {
   tm new-session -d -x "$width" -y "$HEIGHT" -c "$s/ws" "$command"
   tm set-option -g remain-on-exit on
   tm pipe-pane -t "$PTY_TARGET" "cat >> $(printf '%q' "$RAW_FILE")"
+  if ! wait_setup "$s"; then
+    local reason screen
+    reason="$(setup_reason "$s")"
+    screen="$(pane_screen | tr '\n' ' ' | cut -c1-240)"
+    stop_pty
+    die "$s: setup failed ($reason); the pane said: $screen"
+  fi
 }
 
 stop_pty() {
@@ -316,10 +425,6 @@ stop_pty() {
 pane_screen() { tm capture-pane -p -t "$PTY_TARGET" 2>/dev/null || true; }
 
 pane_pid() { { tm list-panes -F '#{pane_pid}' 2>/dev/null || true; } | head -n 1; }
-
-pane_dead() {
-  [ "$(tm display-message -p -t "$PTY_TARGET" '#{pane_dead}' 2>/dev/null || echo 0)" = 1 ]
-}
 
 pty_type() { tm send-keys -t "$PTY_TARGET" -l "$1"; }
 
@@ -396,13 +501,20 @@ screen_snapshot() {
 # version_stdout <scenario dir> <prefix>: runs `opencode --version` in the same
 # namespaces and cleared environment, without a pty, and keeps what it printed.
 version_stdout() {
-  local s="$1" prefix="$2" inner status
+  local s="$1" prefix="$2" inner status marker
   inner="$(inner_script "$s" "$prefix")"
+  rm -f "$s/setup.txt" "$s/tmp/setup.txt"
   status=0
   unshare --user --map-root-user --mount --net --pid --fork --kill-child \
     /usr/bin/env -i /bin/bash --noprofile --norc "$inner" --version \
     >"$s/version.txt" 2>&1 || status=$?
   printf 'exit_status=%s\n' "$status" >>"$s/version.txt"
+  if marker="$(setup_marker "$s")" && [ "$(head -n 1 "$marker")" != ok ]; then
+    die "$s: setup failed ($(setup_reason "$s"))"
+  fi
+  if [ "$status" -ne 0 ] && grep -q 'capture: setup failed:' "$s/version.txt"; then
+    die "$s: $(grep -m 1 'capture: setup failed:' "$s/version.txt")"
+  fi
   return "$status"
 }
 
@@ -447,6 +559,29 @@ write_meta() {
 
 # --- scenarios -------------------------------------------------------------------
 
+# collect_evidence <scenario dir> <evidence dir> <scenario name>: replaces the
+# committed evidence with what this run wrote. A record the scenario promises
+# must exist: a half-empty directory would hide the defect that produced it.
+collect_evidence() {
+  local s="$1" evidence="$2" name="$3" f
+  for f in meta.json network.txt processes-final.json; do
+    [ -f "$s/$f" ] || die "$s: the scenario wrote no $f"
+  done
+  [ -f "$s/tmp/env-names.txt" ] || die "$s: the scenario wrote no env-names.txt"
+  if [ "$name" != version ]; then
+    compgen -G "$s/screen-*.txt" >/dev/null || die "$s: the scenario wrote no screen"
+    compgen -G "$s/raw-*.json" >/dev/null || die "$s: the scenario wrote no raw analysis"
+  fi
+  rm -rf "$evidence"
+  mkdir -p "$evidence"
+  for f in "$s"/screen-*.txt "$s"/raw-*.json "$s"/processes-*.json \
+    "$s/meta.json" "$s/version.txt" "$s/tmp/env-names.txt" "$s/network.txt" \
+    "$s/stub/requests.jsonl" "$s/config/opencode/opencode.json"; do
+    [ -e "$f" ] || continue
+    cp "$f" "$evidence"/ || die "cannot copy $f to $evidence"
+  done
+}
+
 # run_scenario <release> <width> <scenario>: prepares the scenario, runs it and
 # keeps its evidence.
 run_scenario() {
@@ -470,14 +605,7 @@ run_scenario() {
   stop_pty
   local evidence
   evidence="$(evidence_dir "$release" "$width" "$name")"
-  # Recreate the directory so no artefact of an earlier run of another root
-  # survives beside the new ones.
-  rm -rf "$evidence"
-  mkdir -p "$evidence"
-  cp -r "$s"/screen-*.txt "$s"/raw-*.json "$s"/processes-*.json "$s"/meta.json "$evidence"/ 2>/dev/null || true
-  cp "$s/version.txt" "$s/env-names.txt" "$s/network.txt" "$evidence"/ 2>/dev/null || true
-  cp "$s/stub/requests.jsonl" "$evidence/requests.jsonl" 2>/dev/null || true
-  cp "$s/config/opencode/opencode.json" "$evidence/opencode.json" 2>/dev/null || true
+  collect_evidence "$s" "$evidence" "$name"
 }
 
 scenario_mode() {
@@ -806,6 +934,10 @@ write_lock() {
 
 main() {
   parse_args "$@"
+  if [ -n "$EMIT_SCN" ]; then
+    inner_script "$EMIT_SCN" "$EMIT_PREFIX" /dev/stdout
+    return 0
+  fi
   require_tools
   mkdir -p "$ROOT" "$OUT/compat/capture" "$OUT/corpus"
   export TMPDIR="$ROOT/tmp"

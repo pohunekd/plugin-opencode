@@ -4,8 +4,10 @@
 Every captured screen, analysis, process table and stub log must name the
 container's own paths (`/tmp/capture/ws`, `/tmp/capture/bin`, `/usr`, `/proc`)
 or the redaction markers (`$CAPTURE`, `$REPO`), never the directory this
-repository or the scratch root happened to live in. Run from the repository
-root:
+repository or the scratch root happened to live in. The TUI abbreviates a long
+path to `/…/<fragment>/…`, so a full prefix alone is not enough: every `/…/`
+fragment that is not an abbreviation of the capture container itself is a host
+path. Run from the repository root:
 
     scripts/check-evidence                    # repository root from git
     scripts/check-evidence --scratch /x/cap   # also refuse that scratch path
@@ -13,12 +15,24 @@ root:
 
 import argparse
 import pathlib
+import re
 import subprocess
 import sys
 
 # Absolute prefixes that only make sense on a machine the evidence was produced
 # on; none of them can name a path inside the capture container.
 HOST_PREFIXES = ("/home/", "/mnt/", "/Users/", "/root/", "/var/home/", "/media/")
+
+# The terminal shortens a long path to `/…/<fragment>/…`; the container's own
+# tree is the only path that may appear that way. `/tmp/capture/...` reaches a
+# screen as `/…/capture/ws`, `/…/capt…/ws` or `/tmp/...`.
+ABBREVIATED = re.compile(r"/…/\S*")
+# A form whose root was dropped entirely, like `…/m2…/t/...`.
+BARE_ELLIPSIS = re.compile(r"(?<![\w/])…/\S+")
+CONTAINER_ABBREVIATION = re.compile(
+    r"/…/(?:capt(?:ure)?|tmp)(?:…)?/(?:ws|bin|stub|scn|home|xdg|run|tmp|capt(?:ure)?)"
+    r"(?=[:/\s]|$)"
+)
 
 
 def repo_root():
@@ -35,6 +49,16 @@ def texts(root):
     for path in sorted(root.rglob("*")):
         if path.is_file() and path.suffix not in {".png", ".gz", ".tgz", ".zst"}:
             yield path
+
+
+def abbreviated_host_paths(text):
+    """Yields (line number, match) for every abbreviated path that is not the
+    capture container's own tree."""
+    for pattern in (ABBREVIATED, BARE_ELLIPSIS):
+        for match in pattern.finditer(text):
+            if CONTAINER_ABBREVIATION.match(match.group(0)):
+                continue
+            yield text.count("\n", 0, match.start()) + 1, match.group(0)
 
 
 def main():
@@ -62,15 +86,27 @@ def main():
         except OSError:
             continue
         scanned += 1
+        seen_lines = set()
         for needle in forbidden:
             if needle in text:
                 for line_number, line in enumerate(text.splitlines(), start=1):
+                    if line_number in seen_lines:
+                        continue
                     if needle in line:
+                        seen_lines.add(line_number)
                         problems.append(
                             f"{path.relative_to(root)}:{line_number}: names {needle!r}: "
                             f"{line.strip()[:160]}"
                         )
                         break
+        for line_number, match in abbreviated_host_paths(text):
+            if line_number in seen_lines:
+                continue
+            seen_lines.add(line_number)
+            problems.append(
+                f"{path.relative_to(root)}:{line_number}: names the abbreviated host "
+                f"path {match!r}"
+            )
 
     if problems:
         print(f"check-evidence: FAILED ({len(problems)} files name a host path)")

@@ -20,6 +20,16 @@ All notable changes to this plugin repository are recorded here.
   commits them beside the screens and session ids under `compat/capture/`.
 - `scripts/check-lock` checks that the descriptor's version range,
   `compat/RELEASE` and `compat/compatibility-lock.json` agree.
+- `scripts/capture` binds the scenario and the CLI into the private `/tmp`
+  before it masks `/home`, `/run/user` and `/opt`, so the default `.capture` of
+  a checkout below `/home` runs, and every setup step is fatal and names itself
+  (`capture: setup failed: <step>`) instead of leaving an error screen.
+  `scripts/check-capture-isolation` checks both: a plain and a `/home`-rooted
+  scratch root reach the CLI, and a broken setup fails loudly.
+- `scripts/check-evidence` also refuses the TUI's abbreviated host paths
+  (`/…/m2…/t/...`, `/…/2.2.5/...`), with `scripts/check-evidence-selftest`
+  proving the round-1 evidence fails the new scanner while the container's own
+  `/…/capt…/ws` still passes. The CI `evidence` job runs both checks.
 - The bare-UUID scenarios record that OpenCode 2.x refuses an id without the
   `ses` prefix, so the descriptor declares no native reference and unsupported
   resume until slice 4 brings the 0.46 `assigned-reference-prefix-v1`.
