@@ -1,0 +1,61 @@
+{
+  "cli": [
+    1351725,
+    1351804
+  ],
+  "count": 4,
+  "processes": [
+    {
+      "args": "bash $CAPTURE/s/2.2.5/20/question/inner.sh --standalone",
+      "comm": "bash",
+      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child bash $CAPTURE/s/2.2.5/20/question/inner.sh --standalone",
+      "pgid": 1351700,
+      "pid": 1351708,
+      "ppid": 1351700,
+      "sid": 1351700
+    },
+    {
+      "args": "python3 -I /mnt/m2_4t/t/plugin-opencode/scripts/model-stub --port 18431 --script $CAPTURE/s/2.2.5/20/question/stub/script.json --log $CAPTURE/s/2.2.5/20/question/stub/requests.jsonl",
+      "comm": "python3",
+      "parent_args": "bash $CAPTURE/s/2.2.5/20/question/inner.sh --standalone",
+      "pgid": 1351700,
+      "pid": 1351712,
+      "ppid": 1351708,
+      "sid": 1351700
+    },
+    {
+      "args": "$CAPTURE/prefix/2.2.5/opencode --standalone",
+      "comm": "opencode",
+      "parent_args": "bash $CAPTURE/s/2.2.5/20/question/inner.sh --standalone",
+      "pgid": 1351700,
+      "pid": 1351725,
+      "ppid": 1351708,
+      "sid": 1351700
+    },
+    {
+      "args": "$CAPTURE/prefix/2.2.5/opencode serve --stdio --port 0",
+      "comm": "opencode",
+      "parent_args": "$CAPTURE/prefix/2.2.5/opencode --standalone",
+      "pgid": 1351804,
+      "pid": 1351804,
+      "ppid": 1351725,
+      "sid": 1351804
+    }
+  ],
+  "pty_daemons": [],
+  "root_pid": 1351700,
+  "serve_service": [],
+  "serve_stdio": [
+    1351804
+  ],
+  "sessions": {
+    "1351700": [
+      1351708,
+      1351712,
+      1351725
+    ],
+    "1351804": [
+      1351804
+    ]
+  }
+}

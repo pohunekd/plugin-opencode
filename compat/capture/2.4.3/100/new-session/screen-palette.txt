@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                ▄
+             ┃ /new          New session                                               ┃
+             ┃ /btw          One-shot answer from the session's context without adding ┃
+             ┃ /diff         Open diff viewer                                          ┃
+             ┃ /cd           Change working directory                                  ┃
+             ┃ /worktrees    Manage workspaces                                         ┃
+             ┃
+             ┃  /new
+             ┃
+             ┃  Build · Stub model Stub
+             ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+             /…/cap-…/s/2.4.3/100/new-session/ws:main  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                             2.4.3
+

@@ -1,0 +1,40 @@
+ ? capture title                 +
+
+  ┃
+  ┃  ask me
+  ┃
+
+     → Asked 1 question
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Questions
+  ┃
+  ┃  Which capture case?
+  ┃
+  ┃  1. First case
+  ┃     ask the first question
+  ┃  2. Second case
+  ┃     ask the second question
+  ┃  3. Type your own answer
+  ┃
+  ┃  ↑↓ select  enter submit  esc dismiss
+  ┃
+

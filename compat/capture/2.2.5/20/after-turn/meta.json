@@ -1,0 +1,27 @@
+{
+  "fields": {
+    "strategy": "turn"
+  },
+  "processes": [],
+  "raw": [
+    "raw-after.json"
+  ],
+  "release": "2.2.5",
+  "requests": [
+    {
+      "kind": "text",
+      "reply": 0,
+      "tools": 0
+    },
+    {
+      "kind": "text",
+      "reply": 1,
+      "tools": 13
+    }
+  ],
+  "scenario": "after-turn",
+  "screens": [
+    "screen-after.txt"
+  ],
+  "width": 20
+}

@@ -1,0 +1,2 @@
+{"kind": "text", "method": "POST", "path": "/v1/chat/completions", "reply": 0, "tools": []}
+{"kind": "tool", "method": "POST", "path": "/v1/chat/completions", "reply": 1, "tools": ["edit", "execute", "experimental_image_generate", "glob", "grep", "question", "read", "shell", "skill", "subagent", "webfetch", "websearch", "write"]}

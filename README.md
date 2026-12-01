@@ -1,103 +1,125 @@
-# pohunek-plugin-template
+# plugin-opencode
 
-Template for [Pohunek](https://github.com/zajca/pohunek) plugin repositories.
-Create one plugin repository per generated repository: pick either the
-`runtime/` or the `context/` variant, move its contents to the repository
-root, and delete both variant directories.
+Pohunek plugin for [OpenCode](https://github.com/anomalyco/opencode), a PTY
+runtime package that runs `opencode --standalone`.
 
 | | |
 |---|---|
-| Repository | `pohunekd/pohunek-plugin-template` (rename to `pohunekd/plugin-<name>` for an official plugin, or `<owner>/pohunek-plugin-<name>` for a third-party plugin) |
-| Package id | `pohunek.runtime.example` (runtime variant) or `pohunek.context.example` (context variant) |
-| Runtime id (`--agent`) | `example` (runtime variant only) |
-| Upstream | Example upstream release pinned in `compat/RELEASE` (runtime variant only) |
-| Core | `zajca/pohunek` at `v0.44.0` (see `CORE_TAG` below) |
+| Repository | `pohunekd/plugin-opencode` |
+| Package id | `pohunek.runtime.opencode` |
+| Runtime id (`--agent`) | `opencode` |
+| Upstream | OpenCode release pinned in `compat/RELEASE` (`2.4.3`, older `2.2.5`) |
+| Core | `zajca/pohunek` at the tag in `CORE_TAG` |
+| Status | **bootstrap and capture kit**: the runtime descriptor and the smoke ship in slice 4 of the design |
 
-Naming follows [Plugin repositories](https://github.com/zajca/pohunek/blob/main/docs/knowledge/guides/plugin-repositories.md):
-an official repository is `pohunekd/plugin-<name>` with `<name>` in kebab-case
-(2-32 characters, no `pohunek`, `plugin` or `runtime`), holding one package id
-`pohunek.runtime.<runtime_id>` or `pohunek.context.<name>`. A release is tagged
-`v<package version>`. Topics: `pohunek-plugin` and `pohunek-runtime` (a context
-package takes `pohunek-plugin` only).
+Install by id (after admission): `pohunek plugin install pohunek.runtime.opencode`.
 
-## Variants
+## What is here
 
-- `runtime/` is a runtime package skeleton: a descriptor (`package/runtime.toml`)
-  and a detection manifest (`package/detect.toml`) in the shape of the core
-  test fixture, an upstream lock (`compat/RELEASE`), an upstream install
-  (`scripts/install-upstream.sh`), one example screen corpus
-  (`corpus/cases.toml`), the index claim (`.pohunek-plugin/index-claim`) and
-  the CI and release workflows. CI installs the upstream with
-  `scripts/install-upstream.sh` before the smoke.
-- `context/` is a context package skeleton: a manifest-only descriptor
-  (`package/runtime.toml`) in the shape of the core context fixture, a
-  `bundle/` directory of exported files, a `.gitignore` for the local check
-  artefacts, the index claim and the CI and release workflows. It has no
-  runtime, no detection manifest, no upstream lock and no screen corpus.
+| Path | What it holds |
+|---|---|
+| `compat/RELEASE` | the pinned OpenCode releases, the npm integrity of their platform packages and the sha256 of the binaries those packages ship |
+| `compat/compatibility-lock.json` | what the last capture saw: releases, digests, scenarios, widths and the isolation it ran under |
+| `compat/capture/` | the committed evidence of the capture, per release, width and scenario: screens, process trees, terminal analysis and the stub's request log |
+| `corpus/` | the detection corpus: one committed screen per state and width, with `cases.toml` naming the activity each must classify as |
+| `package/` | the runtime descriptor (`runtime.toml`) and the detection manifest (`detect.toml`) |
+| `scripts/install-upstream.sh` | installs the pinned release from the npm registry into `$UPSTREAM_BIN`, checking the registry integrity and the binary digest |
+| `scripts/capture` | the capture kit, which produced `compat/capture/` and `corpus/` |
+| `scripts/capture-analysis` | the analyzer the kit uses for terminal bytes, process tables and the lock |
+| `scripts/model-stub` | the loopback OpenAI-compatible model stub the captures talk to |
 
-## How to use this template
+## Capture
 
-1. Create the repository from this template (the owner creates `pohunekd/*` repositories).
-2. Move the chosen variant's contents, including `.github/`, `.pohunek-plugin/`,
-   `.gitignore` and `scripts/` (runtime), to the repository root. From a checkout
-   of this template run `git archive HEAD <variant> | tar -x --strip-components=1
-   -C <repo>`, or copy with `cp -r <variant>/. <repo>/` from a plain tree copy.
-   The variant's `README.md` lands at the root and replaces this root README;
-   also copy `CHANGELOG.md`, `LICENSE` and `CORE_TAG` from the template root
-   into the new repository. Delete both variant directories (`rm -rf runtime
-   context`) so the root holds `package/`, `.github/`, `.pohunek-plugin/`,
-   `.gitignore` (plus `corpus/`, `compat/`, `scripts/` for the runtime variant).
-3. Replace every `example` placeholder (and its capitalised and upper-case forms
-   where they appear):
-   - the repository name (`pohunekd/plugin-example`);
-   - the package id (`pohunek.runtime.example` or `pohunek.context.example`);
-   - the runtime id `example` and `[runtime] name = "Example"` (runtime);
-   - `.pohunek-plugin/index-claim` (must equal the package id);
-   - the screen OSC titles and phrases in `corpus/screens/*.txt` and their
-     `contains` phrases in `package/detect.toml` and `corpus/cases.toml` (runtime);
-   - the `bundle/example/` directory and the frontmatter `id: example/system`
-     (context);
-   - the README table entries.
-   - `program` is the upstream binary name (here it happens to equal the
-     runtime id); replace it only when the real upstream binary is named
-     differently. Likewise `scripts/install-upstream.sh` installs the `example`
-     binary: replace it with the real install of the release pinned in
-     `compat/RELEASE`.
-4. Record the core tag this repository builds against in `CORE_TAG` and use
-   the same tag in the `uses:` lines and `core-tag` inputs of both workflows.
-5. Write the README table, the CHANGELOG entry and the topics for the plugin.
-6. Release `v0.1.0` with the release workflow and admit the package through a
-   pull request to `pohunekd/pohunek-plugin-index`.
+`scripts/capture` needs `bash` 4+, `tmux`, `curl`, `openssl`, `tar`, `git`,
+`ps`, `python3`, `unshare` and `ip`. It runs each release of `compat/RELEASE`
+at widths 20, 60 and 100:
 
-`CORE_TAG`: `v0.44.0`. It is the only core release this template builds
-against; the `v0.44.0` tag must exist before a generated repository's CI goes
-green (the `release` row builds the kit from that tag).
+```sh
+scripts/capture                       # both releases, every width, into .capture/
+scripts/capture --root /var/tmp/ocap  # a scratch root of your choice
+scripts/capture --widths 60 --only '2.4.3/idle'
+scripts/capture --corpus-only         # re-derive corpus/ and the lock from the evidence on disk
+```
+
+Every scenario runs in an unprivileged user, mount, network and PID namespace
+with only a loopback interface, its own process tree, a throwaway `HOME` and
+`XDG_*` roots, `env -i`, `OPENCODE_DISABLE_AUTOUPDATE=1` and an
+`opencode.json` that points a provider of the `@ai-sdk/openai-compatible`
+package at `scripts/model-stub` on `127.0.0.1` with a placeholder key. It never
+reads a real OpenCode configuration, a real credential or a real provider key,
+and the model stub never logs message content.
+
+The scenarios are: `version` (`--version`), `first-start` (no provider
+configured), `idle` (the drawn composer), `working` and `after-turn` (a turn
+against the stub, during and after it), `permission` (the stub returns a `shell`
+tool call with `effect = "ask"`), `question` (the stub returns a `question`
+tool call, which draws the question form), `release-highlights` (the dialog the
+TUI draws over the composer once after an update, and the composer after it is
+dismissed; the scenario records an older version as seen, which is what an
+installation that updated carries), `new-session` (`/new`), `exit`,
+`session-create` and `session-resume` (an assigned `ses_<uuid>` id, created and
+then resumed) and `session-unhyphenated` (the same with an unhyphenated tail).
+
+Each scenario keeps its screens (`screen-*.txt`), the analysis of the terminal
+bytes it wrote (`raw-*.json`: byte count, BEL count, OSC kinds and titles, DEC
+private modes), its process tree (`processes-*.json`, from `ps` filtered to the
+pane's descendants), its stub request log and a `meta.json`. The kit fails a
+scenario that starts a shared `serve --service` process: the package runs the
+CLI with `--standalone`, so a shared daemon is a defect the capture must catch.
+
+A scratch path never reaches the repository: the kit rewrites its scratch root
+to `$CAPTURE` in every committed screen and record, so a fresh capture of the
+same releases reproduces the committed bytes. `--corpus-only` re-derives
+`corpus/cases.toml` and `compat/compatibility-lock.json` from the evidence
+already on disk, which is what a run that only added a scenario needs.
+
+## Local checks
+
+Run these from the repository root. A checkout of the core tag under `../core`
+provides the kit and the daemon binaries the smoke reads; build them first, as
+the CI does:
+
+```sh
+(cd ../core && cargo build --locked -p pohunek-plugin-kit --features daemon)
+(cd ../core && cargo build --locked -p pohunek-cli -p pohunek-daemon -p pohunek-session-worker)
+export UPSTREAM_BIN="$PWD/upstream-bin"
+bash scripts/install-upstream.sh
+../core/target/debug/pohunek-plugin-kit lint --dir package
+rm -rf build-one build-two dist release-dir
+mkdir -p build-one build-two dist
+../core/target/debug/pohunek-plugin-kit build --dir package --output-dir build-one
+../core/target/debug/pohunek-plugin-kit build --dir package --output-dir build-two
+cmp build-one/*.tar.zst build-two/*.tar.zst
+cp build-one/*.tar.zst dist/
+archive="$(echo dist/*.tar.zst)"
+../core/target/debug/pohunek-plugin-kit verify --dir package --archive "$archive" \
+  --sha256 "sha256:$(sha256sum "$archive" | cut -d' ' -f1)"
+../core/target/debug/pohunek-plugin-kit detect-check --dir package --corpus corpus
+mkdir -p release-dir
+cp ../core/target/debug/pohunek ../core/target/debug/pohunekd \
+  ../core/target/debug/pohunek-sessiond release-dir/
+../core/target/debug/pohunek-plugin-kit smoke --dir package --release-dir release-dir \
+  --upstream "$UPSTREAM_BIN" --json
+```
+
+`OPENCODE_RELEASE=2.2.5 bash scripts/install-upstream.sh` installs the older
+release instead.
 
 ## CI
 
 `ci.yml` calls `zajca/pohunek/.github/workflows/plugin-ci.yml@<core tag>` with
-`core-tag` equal to that tag:
+`core-tag` equal to that tag and passes `corpus-dir: corpus` and
+`upstream-install: scripts/install-upstream.sh`:
 
 - pull requests and the daily schedule run the `release` and `nightly` rows;
-  the `previous-minor` row is added once `CORE_TAG` is v0.45.0 or later (the
-  row needs a previous minor that ships the kit);
 - a failing daily run opens or updates one issue `daily CI failing`;
-- Linux jobs run on `ubuntu-24.04`; no cache is restored; the token is
-  read-only except `issues: write` in the `daily-failure` job, which files or
-  updates that issue.
-
-The runtime `ci.yml` passes `upstream-install: scripts/install-upstream.sh`,
-which installs the upstream pinned in `compat/RELEASE` for the smoke.
-The context `ci.yml` sets none of `smoke-script`, `upstream-install` or
-`corpus-dir`: a context package runs lint, double build and compare,
-verify and the version-bump check only — no smoke, no detect-check.
-
-## Release
+- Linux jobs run on `ubuntu-24.04`, no cache is restored, and the token is
+  read-only except `issues: write` in the `daily-failure` job.
 
 `release.yml` runs on `v*` tags and calls
-`zajca/pohunek/.github/workflows/plugin-release.yml@<core tag>` with
-`core-tag` equal to that tag. Only the release job holds `contents: write`,
-`id-token: write` and `attestations: write`.
+`zajca/pohunek/.github/workflows/plugin-release.yml@<core tag>`; only the
+release job holds `contents: write`, `id-token: write` and
+`attestations: write`.
 
 ## Settings checklist
 
@@ -108,16 +130,7 @@ actions):
   pull request row, x86_64 Linux):
   `plugin-ci / plugin ci (release, x86_64-unknown-linux-gnu)` and
   `plugin-ci / plugin ci (nightly, x86_64-unknown-linux-gnu)`;
-- a `release` environment gating `v*` tags: `plugin-release.yml`'s publishing
-  job declares `environment: release` (from core v0.44.0), so releases wait for
-  approval by the required reviewers (the repository owner) under its
-  deployment branch and tag rule; set the tag rule to `v*` so only `v*` refs
-  may use the environment;
+- a `release` environment gating `v*` tags, with the tag rule `v*`;
 - immutable releases on;
-- the `.gitignore` from the variant (it lists the local check artefacts
-  `upstream-bin/`, `build-one/`, `build-two/`, `dist/`, `release-dir/`);
-- no secrets in the repository;
-- `id-token: write` and `attestations: write` only in the release job.
-
-`release-proof.yml` is intentionally absent: it belongs to the Phase 2
-verification flow (#1618, no milestone) and is not part of this template.
+- the `.gitignore` entries for the local check artefacts;
+- no secrets in the repository.

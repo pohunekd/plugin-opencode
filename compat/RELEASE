@@ -1,0 +1,18 @@
+# Upstream lock of the OpenCode runtime plugin.
+#
+# `release` is the release this repository installs and smokes; `old_release`
+# is the older release the capture corpus also covers and the floor of the
+# descriptor's `version_probe` range. Every `integrity` is the npm registry
+# digest of that tarball (`dist.integrity`, sha512 base64) and every
+# `bin.sha256` is the digest of the binary the tarball ships. The capture kit
+# and `scripts/install-upstream.sh` check both before they trust a binary.
+release=2.4.3
+old_release=2.2.5
+
+@opencode/cli.integrity=sha512-W3QV1pej7QGMHGO39GtX43gu1SQj/SkEL/ZSU8ErpqA4UFDZ+llA1Ah55LldHHDyeJvmi1rFlJ+XBFs0Byi0Yg==
+@opencode/cli-linux-x64.integrity=sha512-omqmwxOaacxdw7hsHRZ2d7MX6ivX0iUUBX3WxUIrCXwcliFW9xcnkj86Mn+Cd4PMnc1ACqMKDcOJKjVEIO8NaA==
+@opencode/cli-linux-x64.bin.sha256=a96b460eb050b92ae49ab6598d6652790870c8e211c325ad907f89ebd54ea184
+
+old_@opencode/cli.integrity=sha512-sJAwrwuVa5b+pA3O1UOiSDcC9DgdPVmtkWv6aF6q3+rOiOTCqrE41tkz1kyyE2O8BYPs4eOvBuzkQ6oEm8w5Mw==
+old_@opencode/cli-linux-x64.integrity=sha512-BkHAfTqNsg/qphyHNrnH+DGkOxZsGjamNpM5DvwoEvz7ZAPNw8mEbMXGTCDOAH+/+40Eqeie6KNZBZZQwPCjaA==
+old_@opencode/cli-linux-x64.bin.sha256=8d060e1d2fbb9bb44cf09ae6ed1f3f6a7cff070b5227e2f90970132b23a92050

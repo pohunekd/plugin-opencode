@@ -1,0 +1,40 @@
+ ! capture title                 +
+
+  ┃
+  ┃  run a command
+  ┃
+
+  ┃
+  ┃  ⠸ echo capture-tool
+  ┃
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  △ Permission required
+  ┃
+  ┃  $ echo capture-tool
+  ┃
+  ┃
+  ┃   Allow once   Always allow   Reject
+  ┃
+  ┃  ctrl+f fullscreen  ⇆ select  enter confirm
+  ┃
+

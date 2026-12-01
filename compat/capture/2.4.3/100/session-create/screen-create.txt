@@ -1,0 +1,40 @@
+   capture title                 +
+
+  ┃
+  ┃  first turn
+  ┃
+
+     capture reply
+
+     Build · Stub model · 81ms · 1000.0 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · Stub model Stub
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/t/plugin-opencode-only/cap-final/s/2.4.3/100/session-create/ws:main  15 (0%)  ctrl+p commands
+

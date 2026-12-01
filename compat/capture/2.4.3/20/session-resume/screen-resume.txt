@@ -1,0 +1,40 @@
+   capture title  +
+
+ ┃
+ ┃  first turn
+ ┃
+
+    capture reply
+
+    Build · 315ms ·
+    217.4 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ┃
+ ┃
+ ┃
+ ┃ stub-model (un…
+ ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+ /…/session…/ws  15
+

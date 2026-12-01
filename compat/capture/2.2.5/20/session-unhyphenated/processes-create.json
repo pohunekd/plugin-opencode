@@ -1,0 +1,61 @@
+{
+  "cli": [
+    460732,
+    460825
+  ],
+  "count": 4,
+  "processes": [
+    {
+      "args": "bash $CAPTURE/s/2.2.5/20/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
+      "comm": "bash",
+      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child bash $CAPTURE/s/2.2.5/20/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
+      "pgid": 460592,
+      "pid": 460618,
+      "ppid": 460592,
+      "sid": 460592
+    },
+    {
+      "args": "python3 -I /mnt/m2_4t/t/plugin-opencode/scripts/model-stub --port 18431 --script $CAPTURE/s/2.2.5/20/session-unhyphenated/stub/script.json --log $CAPTURE/s/2.2.5/20/session-unhyphenated/stub/requests.jsonl",
+      "comm": "python3",
+      "parent_args": "bash $CAPTURE/s/2.2.5/20/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
+      "pgid": 460592,
+      "pid": 460622,
+      "ppid": 460618,
+      "sid": 460592
+    },
+    {
+      "args": "$CAPTURE/prefix/2.2.5/opencode --standalone --session ses_a000000000004000800000000000000b",
+      "comm": "opencode",
+      "parent_args": "bash $CAPTURE/s/2.2.5/20/session-unhyphenated/inner.sh --standalone --session ses_a000000000004000800000000000000b",
+      "pgid": 460592,
+      "pid": 460732,
+      "ppid": 460618,
+      "sid": 460592
+    },
+    {
+      "args": "$CAPTURE/prefix/2.2.5/opencode serve --stdio --port 0",
+      "comm": "opencode",
+      "parent_args": "$CAPTURE/prefix/2.2.5/opencode --standalone --session ses_a000000000004000800000000000000b",
+      "pgid": 460825,
+      "pid": 460825,
+      "ppid": 460732,
+      "sid": 460825
+    }
+  ],
+  "pty_daemons": [],
+  "root_pid": 460592,
+  "serve_service": [],
+  "serve_stdio": [
+    460825
+  ],
+  "sessions": {
+    "460592": [
+      460618,
+      460622,
+      460732
+    ],
+    "460825": [
+      460825
+    ]
+  }
+}

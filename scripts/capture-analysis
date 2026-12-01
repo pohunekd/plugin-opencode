@@ -1,0 +1,401 @@
+#!/usr/bin/env python3
+"""Analysis helper of the OpenCode capture kit.
+
+The kit keeps the terminal bytes and the process table of every scenario and
+this helper turns them into the JSON evidence the repository commits:
+
+  raw <bytes file>                  what the byte stream carried
+  procs <pane pid>                  the generation's process table
+  check-no-service <processes.json> exit 1 when a shared `serve --service` exists
+  meta --dir D --release R --width W --scenario S [--field k=v ...]
+                                    the scenario's record
+  lock --repo R --out O --releases "..." --widths "..." --root DIR
+                                    compat/compatibility-lock.json
+
+It never prints message content: only shapes, counts and names.
+"""
+
+import argparse
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+
+# OSC introducers and the two spellings of their terminator.
+OSC_START = b"\x1b]"
+BEL = b"\x07"
+ST = b"\x1b\\"
+# DEC private modes and the CSI mode set/reset they carry.
+DEC_MODE = re.compile(r"\x1b\[\?([0-9;]+)([hl])")
+CSI = re.compile(r"\x1b\[([0-9;?]*)([A-Za-z])")
+
+
+def osc_sequences(data):
+    """Yields (number, payload) for every OSC sequence, terminated by BEL or ST."""
+    position = 0
+    while True:
+        start = data.find(OSC_START, position)
+        if start == -1:
+            return
+        body_start = start + len(OSC_START)
+        bel = data.find(BEL, body_start)
+        st = data.find(ST, body_start)
+        ends = [end for end in (bel, st) if end != -1]
+        if not ends:
+            return
+        end = min(ends)
+        body = data[body_start:end]
+        number, _, payload = body.partition(b";")
+        yield number.decode("ascii", "replace"), payload
+        position = end + 1
+
+
+def read(path):
+    return pathlib.Path(path).read_bytes()
+
+
+def raw_report(path):
+    data = read(path)
+    titles = []
+    osc_kinds = {}
+    reported_ids = []
+    for number, payload in osc_sequences(data):
+        osc_kinds[number] = osc_kinds.get(number, 0) + 1
+        text = payload.decode("utf-8", "replace")
+        if number in ("0", "1", "2"):
+            titles.append(text)
+        elif number == "7501":
+            for part in text.split(":"):
+                if part.startswith("id="):
+                    reported_ids.append(part[3:])
+    modes = {}
+    for match in DEC_MODE.finditer(data.decode("utf-8", "replace")):
+        for mode in match.group(1).split(";"):
+            modes[f"?{mode}{match.group(2)}"] = modes.get(f"?{mode}{match.group(2)}", 0) + 1
+    csi = {}
+    for match in CSI.finditer(data.decode("utf-8", "replace")):
+        final = match.group(2)
+        csi[final] = csi.get(final, 0) + 1
+    lines = [
+        line
+        for line in data.decode("utf-8", "replace").replace("\r", "\n").split("\n")
+    ]
+    seen = []
+    for identifier in reported_ids:
+        if identifier not in seen:
+            seen.append(identifier)
+    return {
+        "bytes": len(data),
+        "bel": data.count(BEL),
+        "osc": dict(sorted(osc_kinds.items())),
+        "titles": titles[-8:],
+        "reported_ids": seen,
+        "dec_modes": dict(sorted(modes.items())),
+        "csi_finals": dict(sorted(csi.items(), key=lambda item: -item[1])[:12]),
+        "lines": len([line for line in lines if line.strip()]),
+    }
+
+
+def proc_table():
+    fields = "pid,ppid,sid,pgid,comm,args"
+    output = subprocess.run(
+        ["ps", "-e", "-o", fields, "--no-headers"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    table = []
+    for line in output.splitlines():
+        parts = line.strip().split(None, 5)
+        if len(parts) < 6:
+            continue
+        pid, ppid, sid, pgid = (int(value) for value in parts[:4])
+        table.append(
+            {
+                "pid": pid,
+                "ppid": ppid,
+                "sid": sid,
+                "pgid": pgid,
+                "comm": parts[4],
+                "args": parts[5],
+            }
+        )
+    return table
+
+
+def descendants(table, root):
+    children = {}
+    for process in table:
+        children.setdefault(process["ppid"], []).append(process)
+    seen = set()
+    stack = [root]
+    while stack:
+        current = stack.pop()
+        for child in children.get(current, []):
+            if child["pid"] in seen:
+                continue
+            seen.add(child["pid"])
+            stack.append(child["pid"])
+    return [process for process in table if process["pid"] in seen]
+
+
+def procs_report(root_pid):
+    table = proc_table()
+    tree = descendants(table, root_pid)
+    by_pid = {process["pid"]: process for process in table}
+    tree.sort(key=lambda process: process["pid"])
+    sessions = {}
+    for process in tree:
+        sessions.setdefault(process["sid"], []).append(process["pid"])
+    providers = [
+        process
+        for process in tree
+        if "opencode-pty" in process["args"] or "opencode-pty" in process["comm"]
+    ]
+    service = [
+        process for process in tree if re.search(r"serve\s+--service", process["args"])
+    ]
+    standalone = [
+        process for process in tree if re.search(r"serve\s+--stdio", process["args"])
+    ]
+    cli = [
+        process
+        for process in tree
+        if os.path.basename(process["args"].split()[0]) == "opencode"
+    ]
+    return {
+        "root_pid": root_pid,
+        "processes": [
+            {
+                **process,
+                "parent_args": by_pid.get(process["ppid"], {}).get("args", ""),
+            }
+            for process in tree
+        ],
+        "sessions": {str(sid): pids for sid, pids in sorted(sessions.items())},
+        "count": len(tree),
+        "pty_daemons": [
+            {
+                "pid": process["pid"],
+                "sid": process["sid"],
+                "own_session": process["sid"] == process["pid"],
+                "args": process["args"],
+            }
+            for process in providers
+        ],
+        "serve_stdio": [process["pid"] for process in standalone],
+        "serve_service": [process["pid"] for process in service],
+        "cli": [process["pid"] for process in cli],
+    }
+
+
+def meta(args):
+    directory = pathlib.Path(args.dir)
+    requests = []
+    log = directory / "stub" / "requests.jsonl"
+    if log.exists():
+        for line in log.read_text(encoding="utf-8").splitlines():
+            try:
+                requests.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    screens = sorted(path.name for path in directory.glob("screen-*.txt"))
+    raws = sorted(path.name for path in directory.glob("raw-*.json"))
+    procs = sorted(path.name for path in directory.glob("processes-*.json"))
+    record = {
+        "release": args.release,
+        "width": int(args.width),
+        "scenario": args.scenario,
+        "screens": screens,
+        "raw": raws,
+        "processes": procs,
+        "requests": [
+            {
+                "kind": request.get("kind"),
+                "reply": request.get("reply"),
+                "tools": len(request.get("tools") or []),
+            }
+            for request in requests
+        ],
+        "fields": {},
+    }
+    for field in args.field or []:
+        key, _, value = field.partition("=")
+        record["fields"][key] = value
+    return record
+
+
+def redact_report(root, out):
+    """Rewrites the committed evidence so no scratch path remains.
+
+    The capture runs below a scratch root whose path changes between runs (a
+    worktree, a CI runner, a user's directory). The committed screens, records
+    and corpus name it as `$CAPTURE`, so a fresh capture of the same releases
+    reproduces the committed bytes.
+    """
+    root = pathlib.Path(root)
+    needles = sorted(
+        {str(root), str(root).rstrip("/"), str(root.parent)},
+        key=len,
+        reverse=True,
+    )
+    replacements = {}
+    for needle in needles:
+        replacements[needle] = "$CAPTURE_PARENT" if needle == str(root.parent) else "$CAPTURE"
+    targets = []
+    for base in (out / "compat" / "capture", out / "corpus" / "screens"):
+        if not base.exists():
+            continue
+        for path in sorted(base.rglob("*")):
+            if path.is_file() and path.suffix in (".txt", ".json"):
+                targets.append(path)
+    changed = 0
+    for path in targets:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        cooked = text
+        for needle in needles:
+            if needle:
+                cooked = cooked.replace(needle, replacements[needle])
+        if cooked != text:
+            path.write_text(cooked, encoding="utf-8")
+            changed += 1
+    return {"redacted": changed, "files": len(targets), "root": str(root)}
+
+
+def lock(args):
+    repo = pathlib.Path(args.repo)
+    out = pathlib.Path(args.out)
+    release_file = (repo / "compat" / "RELEASE").read_text(encoding="utf-8")
+
+    def field(key):
+        for line in release_file.splitlines():
+            cooked = line.split("#", 1)[0].strip()
+            if cooked.startswith(f"{key}="):
+                return cooked.split("=", 1)[1].strip()
+        return None
+
+    releases = args.releases.split()
+    widths = [int(width) for width in args.widths.split()]
+    evidence_root = out / "compat" / "capture"
+    captured = {}
+    if evidence_root.exists():
+        for release in releases:
+            scenarios = {}
+            for width_dir in sorted((evidence_root / release).glob("*")):
+                if not width_dir.is_dir():
+                    continue
+                for scenario_dir in sorted(width_dir.glob("*")):
+                    meta_file = scenario_dir / "meta.json"
+                    if not meta_file.exists():
+                        continue
+                    record = json.loads(meta_file.read_text(encoding="utf-8"))
+                    scenarios.setdefault(record["scenario"], {})[str(record["width"])] = {
+                        "screens": record["screens"],
+                        "processes": record["processes"],
+                        "requests": len(record["requests"]),
+                        "fields": record["fields"],
+                    }
+            captured[release] = scenarios
+    cases = 0
+    cases_file = out / "corpus" / "cases.toml"
+    if cases_file.exists():
+        cases = sum(
+            1
+            for line in cases_file.read_text(encoding="utf-8").splitlines()
+            if line.strip().startswith("[[case]]")
+        )
+    record = {
+        "captured": {
+            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "widths": widths,
+            "screens_dir": "corpus/screens",
+            "cases": cases,
+            "evidence_dir": "compat/capture",
+        },
+        "releases": {},
+        "isolation": {
+            "namespaces": ["user", "mount", "network", "pid"],
+            "network": "loopback only",
+            "environment": "env -i with a private HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, XDG_STATE_HOME and TMPDIR",
+            "model": "scripts/model-stub on 127.0.0.1 with a placeholder key",
+            "updates": "OPENCODE_DISABLE_AUTOUPDATE=1",
+        },
+    }
+    for release in releases:
+        prefix = "" if release == field("release") else "old_"
+        package = "@opencode/cli-linux-x64"
+        record["releases"][release] = {
+            "version": release,
+            "cli": "@opencode/cli",
+            "cli_integrity": field(f"{prefix}@opencode/cli.integrity"),
+            "package": package,
+            "package_integrity": field(f"{prefix}{package}.integrity"),
+            "binary_sha256": field(f"{prefix}{package}.bin.sha256"),
+            "scenarios": captured.get(release, {}),
+        }
+    return record
+
+
+def main():
+    parser = argparse.ArgumentParser(description="capture kit analysis")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    raw_parser = sub.add_parser("raw")
+    raw_parser.add_argument("file")
+
+    procs_parser = sub.add_parser("procs")
+    procs_parser.add_argument("root_pid", type=int)
+
+    service_parser = sub.add_parser("check-no-service")
+    service_parser.add_argument("file")
+
+    meta_parser = sub.add_parser("meta")
+    meta_parser.add_argument("--dir", required=True)
+    meta_parser.add_argument("--release", required=True)
+    meta_parser.add_argument("--width", required=True)
+    meta_parser.add_argument("--scenario", required=True)
+    meta_parser.add_argument("--field", action="append")
+
+    lock_parser = sub.add_parser("lock")
+    lock_parser.add_argument("--repo", required=True)
+    lock_parser.add_argument("--out", required=True)
+    lock_parser.add_argument("--releases", required=True)
+    lock_parser.add_argument("--widths", required=True)
+    lock_parser.add_argument("--root")
+
+    redact_parser = sub.add_parser("redact")
+    redact_parser.add_argument("--root", required=True)
+    redact_parser.add_argument("--out", required=True)
+
+    args = parser.parse_args()
+    if args.command == "raw":
+        print(json.dumps(raw_report(args.file), indent=2, sort_keys=True))
+    elif args.command == "procs":
+        print(json.dumps(procs_report(args.root_pid), indent=2, sort_keys=True))
+    elif args.command == "check-no-service":
+        report = json.loads(pathlib.Path(args.file).read_text(encoding="utf-8"))
+        if report.get("serve_service"):
+            print(
+                "serve --service present: %s" % report["serve_service"],
+                file=sys.stderr,
+            )
+            raise SystemExit(1)
+    elif args.command == "meta":
+        print(json.dumps(meta(args), indent=2, sort_keys=True))
+    elif args.command == "lock":
+        print(json.dumps(lock(args), indent=2, sort_keys=True))
+    elif args.command == "redact":
+        print(
+            json.dumps(
+                redact_report(args.root, pathlib.Path(args.out)),
+                indent=2,
+                sort_keys=True,
+            )
+        )
+
+
+if __name__ == "__main__":
+    main()

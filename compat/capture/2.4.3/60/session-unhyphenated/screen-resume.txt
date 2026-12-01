@@ -1,0 +1,40 @@
+   capture title                 +
+
+  ┃
+  ┃  first turn
+  ┃
+
+     capture reply
+
+     Build · stub/stub-model · 45ms · 1666.7 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · stub-model (unavailable) stub
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/2.4.3/60/session-unhyphenated/ws  15  ctrl+p commands
+

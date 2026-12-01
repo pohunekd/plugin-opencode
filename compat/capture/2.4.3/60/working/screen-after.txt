@@ -1,0 +1,40 @@
+   capture title                 +
+
+  ┃
+  ┃  say something
+  ┃
+
+     capture reply
+
+     Build · Stub model · 3.0s · 1250.0 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · Stub model Stub
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/s/2.4.3/60/working/ws:main   15 (0%)  ctrl+p commands
+

@@ -1,0 +1,61 @@
+{
+  "cli": [
+    386416,
+    386426
+  ],
+  "count": 4,
+  "processes": [
+    {
+      "args": "bash $CAPTURE/s/2.2.5/20/idle/inner.sh --standalone",
+      "comm": "bash",
+      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child bash $CAPTURE/s/2.2.5/20/idle/inner.sh --standalone",
+      "pgid": 386383,
+      "pid": 386391,
+      "ppid": 386383,
+      "sid": 386383
+    },
+    {
+      "args": "python3 -I /mnt/m2_4t/t/plugin-opencode/scripts/model-stub --port 18431 --script $CAPTURE/s/2.2.5/20/idle/stub/script.json --log $CAPTURE/s/2.2.5/20/idle/stub/requests.jsonl",
+      "comm": "python3",
+      "parent_args": "bash $CAPTURE/s/2.2.5/20/idle/inner.sh --standalone",
+      "pgid": 386383,
+      "pid": 386395,
+      "ppid": 386391,
+      "sid": 386383
+    },
+    {
+      "args": "$CAPTURE/prefix/2.2.5/opencode --standalone",
+      "comm": "opencode",
+      "parent_args": "bash $CAPTURE/s/2.2.5/20/idle/inner.sh --standalone",
+      "pgid": 386383,
+      "pid": 386416,
+      "ppid": 386391,
+      "sid": 386383
+    },
+    {
+      "args": "$CAPTURE/prefix/2.2.5/opencode serve --stdio --port 0",
+      "comm": "opencode",
+      "parent_args": "$CAPTURE/prefix/2.2.5/opencode --standalone",
+      "pgid": 386426,
+      "pid": 386426,
+      "ppid": 386416,
+      "sid": 386426
+    }
+  ],
+  "pty_daemons": [],
+  "root_pid": 386383,
+  "serve_service": [],
+  "serve_stdio": [
+    386426
+  ],
+  "sessions": {
+    "386383": [
+      386391,
+      386395,
+      386416
+    ],
+    "386426": [
+      386426
+    ]
+  }
+}

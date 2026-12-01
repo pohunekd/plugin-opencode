@@ -1,0 +1,20 @@
+{
+  "fields": {
+    "seen": "2.0.0",
+    "strategy": "release-highlights"
+  },
+  "processes": [
+    "processes-highlights.json"
+  ],
+  "raw": [
+    "raw-highlights.json"
+  ],
+  "release": "2.2.5",
+  "requests": [],
+  "scenario": "release-highlights",
+  "screens": [
+    "screen-dismissed.txt",
+    "screen-highlights.txt"
+  ],
+  "width": 20
+}

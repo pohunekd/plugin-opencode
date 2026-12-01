@@ -1,0 +1,61 @@
+{
+  "cli": [
+    453349,
+    453377
+  ],
+  "count": 4,
+  "processes": [
+    {
+      "args": "bash $CAPTURE/s/2.2.5/20/session-resume/inner.sh --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "comm": "bash",
+      "parent_args": "unshare --user --map-root-user --mount --net --pid --fork --kill-child bash $CAPTURE/s/2.2.5/20/session-resume/inner.sh --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "pgid": 453288,
+      "pid": 453296,
+      "ppid": 453288,
+      "sid": 453288
+    },
+    {
+      "args": "python3 -I /mnt/m2_4t/t/plugin-opencode/scripts/model-stub --port 18431 --script $CAPTURE/s/2.2.5/20/session-resume/stub/script.json --log $CAPTURE/s/2.2.5/20/session-resume/stub/requests.jsonl",
+      "comm": "python3",
+      "parent_args": "bash $CAPTURE/s/2.2.5/20/session-resume/inner.sh --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "pgid": 453288,
+      "pid": 453300,
+      "ppid": 453296,
+      "sid": 453288
+    },
+    {
+      "args": "$CAPTURE/prefix/2.2.5/opencode --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "comm": "opencode",
+      "parent_args": "bash $CAPTURE/s/2.2.5/20/session-resume/inner.sh --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "pgid": 453288,
+      "pid": 453349,
+      "ppid": 453296,
+      "sid": 453288
+    },
+    {
+      "args": "$CAPTURE/prefix/2.2.5/opencode serve --stdio --port 0",
+      "comm": "opencode",
+      "parent_args": "$CAPTURE/prefix/2.2.5/opencode --standalone --session ses_a0000000-0000-4000-8000-00000000000a",
+      "pgid": 453377,
+      "pid": 453377,
+      "ppid": 453349,
+      "sid": 453377
+    }
+  ],
+  "pty_daemons": [],
+  "root_pid": 453288,
+  "serve_service": [],
+  "serve_stdio": [
+    453377
+  ],
+  "sessions": {
+    "453288": [
+      453296,
+      453300,
+      453349
+    ],
+    "453377": [
+      453377
+    ]
+  }
+}

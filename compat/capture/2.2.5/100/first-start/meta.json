@@ -1,0 +1,18 @@
+{
+  "fields": {
+    "strategy": "launch"
+  },
+  "processes": [
+    "processes-first-start.json"
+  ],
+  "raw": [
+    "raw-first-start.json"
+  ],
+  "release": "2.2.5",
+  "requests": [],
+  "scenario": "first-start",
+  "screens": [
+    "screen-first-start.txt"
+  ],
+  "width": 100
+}

@@ -1,0 +1,147 @@
+# Detection corpus of the OpenCode runtime plugin.
+#
+# Every case replays one committed screen at the width it was captured at
+# and names the activity the detector must report for it. The screens are
+# the captured output of the releases in `compat/RELEASE`, written by
+# `scripts/capture`; `screen` names the file below `screens/`.
+
+[[case]]
+screen = "idle-2.4.3-20.txt"
+width = 20
+expect = "idle"
+
+[[case]]
+screen = "idle-2.4.3-60.txt"
+width = 60
+expect = "idle"
+
+[[case]]
+screen = "idle-2.4.3-100.txt"
+width = 100
+expect = "idle"
+
+[[case]]
+screen = "working-2.4.3-20.txt"
+width = 20
+expect = "working"
+
+[[case]]
+screen = "working-2.4.3-60.txt"
+width = 60
+expect = "working"
+
+[[case]]
+screen = "working-2.4.3-100.txt"
+width = 100
+expect = "working"
+
+[[case]]
+screen = "permission-2.4.3-20.txt"
+width = 20
+expect = "blocked"
+
+[[case]]
+screen = "permission-2.4.3-60.txt"
+width = 60
+expect = "blocked"
+
+[[case]]
+screen = "permission-2.4.3-100.txt"
+width = 100
+expect = "blocked"
+
+[[case]]
+screen = "question-2.4.3-60.txt"
+width = 60
+expect = "blocked"
+
+[[case]]
+screen = "question-2.4.3-100.txt"
+width = 100
+expect = "blocked"
+
+[[case]]
+screen = "release-highlights-2.4.3-20.txt"
+width = 20
+expect = "blocked"
+
+[[case]]
+screen = "release-highlights-2.4.3-60.txt"
+width = 60
+expect = "blocked"
+
+[[case]]
+screen = "release-highlights-2.4.3-100.txt"
+width = 100
+expect = "blocked"
+
+[[case]]
+screen = "idle-2.2.5-20.txt"
+width = 20
+expect = "idle"
+
+[[case]]
+screen = "idle-2.2.5-60.txt"
+width = 60
+expect = "idle"
+
+[[case]]
+screen = "idle-2.2.5-100.txt"
+width = 100
+expect = "idle"
+
+[[case]]
+screen = "working-2.2.5-20.txt"
+width = 20
+expect = "working"
+
+[[case]]
+screen = "working-2.2.5-60.txt"
+width = 60
+expect = "working"
+
+[[case]]
+screen = "working-2.2.5-100.txt"
+width = 100
+expect = "working"
+
+[[case]]
+screen = "permission-2.2.5-20.txt"
+width = 20
+expect = "blocked"
+
+[[case]]
+screen = "permission-2.2.5-60.txt"
+width = 60
+expect = "blocked"
+
+[[case]]
+screen = "permission-2.2.5-100.txt"
+width = 100
+expect = "blocked"
+
+[[case]]
+screen = "question-2.2.5-60.txt"
+width = 60
+expect = "blocked"
+
+[[case]]
+screen = "question-2.2.5-100.txt"
+width = 100
+expect = "blocked"
+
+[[case]]
+screen = "release-highlights-2.2.5-20.txt"
+width = 20
+expect = "blocked"
+
+[[case]]
+screen = "release-highlights-2.2.5-60.txt"
+width = 60
+expect = "blocked"
+
+[[case]]
+screen = "release-highlights-2.2.5-100.txt"
+width = 100
+expect = "blocked"
+

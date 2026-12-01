@@ -1,0 +1,40 @@
+   New session    +
+    ┃            ┃
+ ┃  ┃  Sessi  x  ┃
+ ┃  ┃  on        ┃
+ ┃  ┃  faile     ┃
+    ┃  d         ┃
+    ┃            ┃
+    ┃  ECONNREF  ┃
+    ┃  USED:     ┃
+    ┃  Unable    ┃e
+    ┃  to        ┃
+    ┃  connect.  ┃
+    ┃  Is the    ┃
+    ┃  computer  ┃
+    ┃  able to   ┃
+    ┃  access    ┃
+    ┃  the url?  ┃
+    ┃            ┃
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ┃
+ ┃
+ ┃
+ ┃ Seaglass Alpha…
+ ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+ /…/sessio…/ws:main
+

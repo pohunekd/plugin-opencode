@@ -1,0 +1,20 @@
+{
+  "fields": {
+    "db_sessions": "ses_a0000000-0000-4000-8000-00000000000a ;",
+    "session": "ses_a0000000-0000-4000-8000-00000000000a",
+    "strategy": "assigned-id"
+  },
+  "processes": [
+    "processes-create.json"
+  ],
+  "raw": [
+    "raw-create.json"
+  ],
+  "release": "2.4.3",
+  "requests": [],
+  "scenario": "session-create",
+  "screens": [
+    "screen-create.txt"
+  ],
+  "width": 20
+}

@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "strategy": "tool-ask"
+  },
+  "processes": [
+    "processes-permission.json"
+  ],
+  "raw": [
+    "raw-permission.json"
+  ],
+  "release": "2.2.5",
+  "requests": [
+    {
+      "kind": "text",
+      "reply": 0,
+      "tools": 0
+    },
+    {
+      "kind": "tool",
+      "reply": 1,
+      "tools": 13
+    }
+  ],
+  "scenario": "permission",
+  "screens": [
+    "screen-permission.txt"
+  ],
+  "width": 100
+}

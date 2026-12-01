@@ -1,0 +1,59 @@
+# Runtime descriptor of the OpenCode runtime package.
+#
+# The package runs `opencode --standalone`: a private server inside the session
+# instead of the shared background service. `package/detect.toml` classifies the
+# screens the capture kit committed under `corpus/`, and `compat/RELEASE` pins
+# the upstream release this descriptor is verified against.
+#
+# The visual-studio features the OpenCode package needs from core 0.46
+# (`placement-owned-helper-v1` for the detached `opencode-pty` daemon and
+# `assigned-reference-prefix-v1` for the `ses_` reference) are declared in the
+# package release of slice 4, once the core release that carries them exists.
+
+schema = 1
+id = "pohunek.runtime.opencode"
+version = "0.1.0"
+runtime_api = 1
+requires = ["launch-env-v1"]
+
+[runtime]
+id = "opencode"
+name = "OpenCode"
+program = "opencode"
+args = ["--standalone"]
+detect_manifest = "detect.toml"
+prompt_arg = false
+# `opencode --version` prints `opencode v<release>`; the range contains the
+# lock in `compat/RELEASE` (2.4.3) and the older release the corpus covers
+# (2.2.5).
+version_probe = { parser = "semver-line-v1", line = "opencode v{version}", args = ["--version"], min = "2.2.5", below = "3.0.0" }
+
+[input]
+# The TUI enables bracketed paste (DEC mode 2004), so typed input is sent as a
+# paste and Enter follows it after the submit delay.
+bracketed_paste = true
+submit_delay_ms = 150
+text_policy = "unrestricted"
+
+[resume]
+supported = true
+reference_kind = "id"
+args = ["--session", "{reference}"]
+
+[fork]
+supported = false
+
+[native_reference]
+strategy = "assigned"
+launch_args = ["--session", "{reference}"]
+
+[native_reference.existence]
+# Sessions live in one SQLite database below the data root, so there is no
+# per-session file to check. A missing session relaunches as a fresh empty
+# session under the same id.
+check = "none"
+
+[launch_env]
+# The first screen is drawn from the bundled catalog; the update check would
+# reach the network before it and is never wanted inside a session.
+OPENCODE_DISABLE_AUTOUPDATE = "1"
