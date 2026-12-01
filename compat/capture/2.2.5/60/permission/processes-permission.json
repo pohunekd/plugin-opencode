@@ -15,7 +15,7 @@
       "sid": 499068
     },
     {
-      "args": "python3 -I /mnt/m2_4t/t/plugin-opencode/scripts/model-stub --port 18431 --script $CAPTURE/s/2.2.5/60/permission/stub/script.json --log $CAPTURE/s/2.2.5/60/permission/stub/requests.jsonl",
+      "args": "python3 -I $REPO/scripts/model-stub --port 18431 --script $CAPTURE/s/2.2.5/60/permission/stub/script.json --log $CAPTURE/s/2.2.5/60/permission/stub/requests.jsonl",
       "comm": "python3",
       "parent_args": "bash $CAPTURE/s/2.2.5/60/permission/inner.sh --standalone",
       "pgid": 499068,

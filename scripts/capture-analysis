@@ -233,18 +233,21 @@ def redact_report(root, out):
 
     The capture runs below a scratch root whose path changes between runs (a
     worktree, a CI runner, a user's directory). The committed screens, records
-    and corpus name it as `$CAPTURE`, so a fresh capture of the same releases
-    reproduces the committed bytes.
+    and corpus name it as `$CAPTURE`, the repository as `$REPO`, and the bare
+    names of both as `capture` and `repository`, because the terminal shortens a
+    long path to `/…/p…/capture` instead of printing it in full.
     """
     root = pathlib.Path(root)
-    needles = sorted(
-        {str(root), str(root).rstrip("/"), str(root.parent)},
-        key=len,
-        reverse=True,
-    )
-    replacements = {}
-    for needle in needles:
-        replacements[needle] = "$CAPTURE_PARENT" if needle == str(root.parent) else "$CAPTURE"
+    repo = pathlib.Path(__file__).resolve().parent.parent
+    replacements = {
+        str(root): "$CAPTURE",
+        str(root).rstrip("/"): "$CAPTURE",
+        str(root.parent): "$CAPTURE_PARENT",
+        str(repo): "$REPO",
+        root.name: "capture",
+        repo.name: "repository",
+    }
+    needles = sorted(replacements, key=len, reverse=True)
     targets = []
     for base in (out / "compat" / "capture", out / "corpus" / "screens"):
         if not base.exists():

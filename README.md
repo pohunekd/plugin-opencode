@@ -68,10 +68,12 @@ scenario that starts a shared `serve --service` process: the package runs the
 CLI with `--standalone`, so a shared daemon is a defect the capture must catch.
 
 A scratch path never reaches the repository: the kit rewrites its scratch root
-to `$CAPTURE` in every committed screen and record, so a fresh capture of the
-same releases reproduces the committed bytes. `--corpus-only` re-derives
-`corpus/cases.toml` and `compat/compatibility-lock.json` from the evidence
-already on disk, which is what a run that only added a scenario needs.
+to `$CAPTURE`, the repository root to `$REPO`, and the bare names of both to
+`capture` and `repository` (the terminal shortens a long path to
+`/…/p…/capture` instead of printing it in full), in every committed screen and
+record. `--corpus-only` re-derives `corpus/cases.toml` and
+`compat/compatibility-lock.json` from the evidence already on disk, which is
+what a run that only added a scenario needs.
 
 ## Local checks
 

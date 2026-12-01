@@ -36,5 +36,5 @@
   ┃
   ┃  Build · Stub model Stub
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/m2…/t/plugin-opencode-only/cap-final/s/2.4.3/100/after-turn/ws:main  15 (0%)  ctrl+p commands
+  /…/m2…/t/repository-only/capture/s/2.4.3/100/after-turn/ws:main  15 (0%)  ctrl+p commands
 

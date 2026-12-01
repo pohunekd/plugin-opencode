@@ -36,5 +36,5 @@
   ┃
   ┃  Build · Stub model Stub
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/m2_4t/t/plugin-opencode-only/cap-final/s/2.2.5/100/working/ws:main   15 (0%)  ctrl+p commands
+  /…/m2_4t/t/repository-only/capture/s/2.2.5/100/working/ws:main   15 (0%)  ctrl+p commands
 
