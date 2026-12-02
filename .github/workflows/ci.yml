@@ -25,7 +25,12 @@ permissions:
 
 jobs:
   plugin-ci:
-    uses: zajca/pohunek/.github/workflows/plugin-ci.yml@v0.44.0
+    # The nightly row builds the kit from core main, whose default product
+    # links libghostty. v0.45.0 predates the reusable workflow step that builds
+    # and exports LIBGHOSTTY_VT_DIR, so pin the workflow to the core main commit
+    # that carries it; the release row still builds and smokes CORE_TAG. Move
+    # this ref and `core-tag` to the next core release that has the step.
+    uses: zajca/pohunek/.github/workflows/plugin-ci.yml@19bd06c673abfe31b778f21b407f787796be3f16
     with:
       core-tag: v0.44.0
       rows: '["release", "nightly"]'

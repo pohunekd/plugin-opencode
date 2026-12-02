@@ -151,9 +151,14 @@ release instead.
 
 ## CI
 
-`ci.yml` calls `zajca/pohunek/.github/workflows/plugin-ci.yml@<core tag>` with
-`core-tag` equal to that tag and passes `corpus-dir: corpus` and
-`upstream-install: scripts/install-upstream.sh`. A second job, `evidence`,
+`ci.yml` calls `zajca/pohunek/.github/workflows/plugin-ci.yml` at the core main
+commit `19bd06c673abfe31b778f21b407f787796be3f16`, with `core-tag: v0.44.0` for
+the `release` row, and passes `corpus-dir: corpus` and
+`upstream-install: scripts/install-upstream.sh`. The workflow ref is a commit,
+not the core tag, because v0.45.0 predates the step that builds and exports
+`LIBGHOSTTY_VT_DIR`; the nightly row builds core main, whose default product
+links libghostty. Move the workflow ref and `core-tag` together to the next
+core release that carries that step. A second job, `evidence`,
 checks out the repository and runs `scripts/check-evidence`,
 `scripts/check-lock` and `scripts/check-evidence-selftest`, so a host path or a
 drifted lock fails the run even when the build rows pass:

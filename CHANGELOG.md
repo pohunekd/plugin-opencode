@@ -4,6 +4,10 @@ All notable changes to this plugin repository are recorded here.
 
 ## Unreleased
 
+- The `nightly` CI row builds libghostty-vt from core main: the reusable
+  workflow is pinned to the core main commit that provides the pinned library
+  and exports `LIBGHOSTTY_VT_DIR`, as the core CI does. The `release` row keeps
+  building and smoking `CORE_TAG`.
 - Bootstrap from the `runtime/` variant of `pohunek-plugin-template`:
   package id `pohunek.runtime.opencode`, runtime id `opencode`, program
   `opencode`, the index claim and the topics of a runtime plugin.
