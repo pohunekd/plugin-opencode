@@ -166,8 +166,21 @@ drifted lock fails the run even when the build rows pass:
 - pull requests and the daily schedule run the `release` and `nightly` rows;
 - `evidence` runs on every pull request, push to `main` and the daily schedule;
 - a failing daily run opens or updates one issue `daily CI failing`;
-- Linux jobs run on `ubuntu-24.04`, no cache is restored, and the token is
-  read-only except `issues: write` in the `daily-failure` job.
+- Linux jobs run on `ubuntu-24.04` and the token is read-only except
+  `issues: write` in the `daily-failure` job;
+- the `release` row restores no cache: it builds the kit from `CORE_TAG` and
+  smokes that tag's attested daemon archive;
+- the `nightly` row's `libghostty-vt` action restores the built library entry.
+  On a library-cache miss it also restores the pinned Zig and tarballs from
+  their own entries (or downloads them, saving what it downloaded), builds the
+  library and saves the library entry. The restored `.a` is linked into the
+  kit and the daemon binaries. The action's `--verify` checks the directory's
+  `BUILD_INFO` against the pin's library version, Zig version, target and
+  tarball digests, and the `.a` size and sha256 against the `BUILD_INFO` in
+  that same cache entry. It does not rebuild the library, so it proves the
+  restored directory is internally consistent with its recorded build
+  metadata; it does not prove that the cached archive came from the pinned
+  sources.
 
 `release.yml` runs on `v*` tags and calls
 `zajca/pohunek/.github/workflows/plugin-release.yml@<core tag>`; only the
