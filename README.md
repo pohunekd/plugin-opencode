@@ -151,9 +151,14 @@ release instead.
 
 ## CI
 
-`ci.yml` calls `zajca/pohunek/.github/workflows/plugin-ci.yml@<core tag>` with
-`core-tag` equal to that tag and passes `corpus-dir: corpus` and
-`upstream-install: scripts/install-upstream.sh`. A second job, `evidence`,
+`ci.yml` calls `zajca/pohunek/.github/workflows/plugin-ci.yml` at the core main
+commit `19bd06c673abfe31b778f21b407f787796be3f16`, with `core-tag: v0.44.0` for
+the `release` row, and passes `corpus-dir: corpus` and
+`upstream-install: scripts/install-upstream.sh`. The workflow ref is a commit,
+not the core tag, because v0.45.0 predates the step that builds and exports
+`LIBGHOSTTY_VT_DIR`; the nightly row builds core main, whose default product
+links libghostty. Move the workflow ref and `core-tag` together to the next
+core release that carries that step. A second job, `evidence`,
 checks out the repository and runs `scripts/check-evidence`,
 `scripts/check-lock` and `scripts/check-evidence-selftest`, so a host path or a
 drifted lock fails the run even when the build rows pass:
@@ -161,8 +166,21 @@ drifted lock fails the run even when the build rows pass:
 - pull requests and the daily schedule run the `release` and `nightly` rows;
 - `evidence` runs on every pull request, push to `main` and the daily schedule;
 - a failing daily run opens or updates one issue `daily CI failing`;
-- Linux jobs run on `ubuntu-24.04`, no cache is restored, and the token is
-  read-only except `issues: write` in the `daily-failure` job.
+- Linux jobs run on `ubuntu-24.04` and the token is read-only except
+  `issues: write` in the `daily-failure` job;
+- the `release` row restores no cache: it builds the kit from `CORE_TAG` and
+  smokes that tag's attested daemon archive;
+- the `nightly` row's `libghostty-vt` action restores the built library entry.
+  On a library-cache miss it also restores the pinned Zig and tarballs from
+  their own entries (or downloads them, saving what it downloaded), builds the
+  library and saves the library entry. The restored `.a` is linked into the
+  kit and the daemon binaries. The action's `--verify` checks the directory's
+  `BUILD_INFO` against the pin's library version, Zig version, target and
+  tarball digests, and the `.a` size and sha256 against the `BUILD_INFO` in
+  that same cache entry. It does not rebuild the library, so it proves the
+  restored directory is internally consistent with its recorded build
+  metadata; it does not prove that the cached archive came from the pinned
+  sources.
 
 `release.yml` runs on `v*` tags and calls
 `zajca/pohunek/.github/workflows/plugin-release.yml@<core tag>`; only the
