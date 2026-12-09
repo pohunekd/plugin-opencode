@@ -5,8 +5,8 @@
 # progress bar are the working state, and the permission dialog, the question
 # form and the release-highlights dialog are the blocked state. The rules read
 # the whole recent screen, so a phrase that a transcript quotes (a `cat` of this
-# file, a pasted log) is not distinguished from the state it names; the negative
-# corpus cases that pin that boundary are owed by slice 4.
+# file, a pasted log) is not distinguished from the state it names. Issue #6
+# tracks the negative corpus cases that will pin that boundary.
 #
 # Before it draws its first frame the TUI asks the terminal for the OSC 7501
 # program-status protocol (`ESC ] 7501 ; ? ST`) and waits for the echo; without

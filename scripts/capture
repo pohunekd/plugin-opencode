@@ -51,9 +51,10 @@ STABLE=1.0
 # launch is given this long to reach its settled first screen.
 WARMUP=6
 WAIT=45
-# Assigned session ids. `SESSION_HYPHEN` and `SESSION_PLAIN` are the shapes the
-# core feature `assigned-reference-prefix-v1` (0.46) generates; `SESSION_BARE`
-# is the bare UUID a v0.44.0 core generates for the same declaration.
+# Assigned session ids. `SESSION_HYPHEN` is the shape core generates for the
+# descriptor's `assigned_prefix = "ses_"` (`assigned-reference-prefix-v1`),
+# `SESSION_PLAIN` the same id without hyphens, and `SESSION_BARE` an assigned
+# reference without a prefix, which OpenCode refuses.
 SESSION_HYPHEN="ses_a0000000-0000-4000-8000-00000000000a"
 SESSION_PLAIN="ses_a000000000004000800000000000000b"
 SESSION_BARE="0192b4f0-6a4e-7c1d-9e2f-3b5a7c9d1e42"
@@ -795,9 +796,9 @@ scenario_drive() {
   esac
 }
 
-# session_id <name>: the session id that scenario launches with. The `ses_`
-# shapes are what the core feature `assigned-reference-prefix-v1` generates (0.46
-# and later); a bare UUID is what a v0.44.0 core generates for `assigned`.
+# session_id <name>: the session id that scenario launches with. The hyphenated
+# `ses_` shape is what core generates for the descriptor's `assigned_prefix`; a
+# bare UUID is an assigned reference without a prefix.
 session_id() {
   case "$1" in
     session-create | session-resume) printf '%s' "$SESSION_HYPHEN" ;;
