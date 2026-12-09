@@ -8,9 +8,9 @@ permissions: {}
 
 jobs:
   release:
-    uses: zajca/pohunek/.github/workflows/plugin-release.yml@v0.44.0
+    uses: zajca/pohunek/.github/workflows/plugin-release.yml@v0.46.1
     with:
-      core-tag: v0.44.0
+      core-tag: v0.46.1
       package-dir: package
     permissions:
       contents: write

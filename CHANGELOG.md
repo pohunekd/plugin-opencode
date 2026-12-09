@@ -4,6 +4,29 @@ All notable changes to this plugin repository are recorded here.
 
 ## Unreleased
 
+- `CORE_TAG` and both reusable workflow calls pin the released core
+  `v0.46.1`, the first release line with `placement-owned-helper-v1` and
+  `assigned-reference-prefix-v1`. `scripts/check-lock` fails when a workflow
+  call or its `core-tag` names another tag. There is no `previous-minor` CI
+  row, because a 0.45 kit refuses a package that requires those features.
+- The descriptor assigns the OpenCode session id: `[native_reference]
+  strategy = "assigned"` with `assigned_prefix = "ses_"`, so core launches
+  `opencode --session ses_<hyphenated UUIDv7>`. Resume is supported and
+  relaunches with the same id. `existence.check = "none"`, because OpenCode
+  keeps its sessions in one SQLite database.
+- `[placement]`: core adds `--standalone` to every launch
+  (`keep_local_args`), and the private `opencode serve --stdio` server, which
+  runs in a POSIX session of its own, is declared as an owned helper
+  (`executable = "opencode"`, `argv1 = "serve"`). Placement reads `clean`;
+  without the declaration the worker reports the server as escaped.
+- `scripts/smoke-opencode.sh`, the CI smoke script: checks the `ses_`
+  reference, the standalone launch, the server and its own POSIX session, the
+  absence of `serve --service` and a `clean` placement after a full check
+  interval. It then stops and resumes the session and repeats the checks with
+  the same reference. The `evidence` job shellchecks it.
+- README: sessions, resume, placement, the shared OpenCode data and the
+  automations caveat; local checks against the tag's attested daemon archive.
+
 - The `nightly` CI row builds libghostty-vt from core main: the reusable
   workflow is pinned to the core main commit that provides the pinned library
   and exports `LIBGHOSTTY_VT_DIR`, as the core CI does. The `release` row keeps
@@ -35,8 +58,7 @@ All notable changes to this plugin repository are recorded here.
   proving the round-1 evidence fails the new scanner while the container's own
   `/…/capt…/ws` still passes. The CI `evidence` job runs both checks.
 - The bare-UUID scenarios record that OpenCode 2.x refuses an id without the
-  `ses` prefix, so the descriptor declares no native reference and unsupported
-  resume until slice 4 brings the 0.46 `assigned-reference-prefix-v1`.
+  `ses` prefix, which is why the descriptor declares `assigned_prefix = "ses_"`.
 - The detection manifest opts into the OSC 7501 program-status protocol
   (`[program_status] app = "opencode"`, `answer_probe = true`): the TUI waits
   for the terminal's echo of that probe before it draws, and reports its own

@@ -10,7 +10,7 @@ runtime package that runs `opencode --standalone`.
 | Runtime id (`--agent`) | `opencode` |
 | Upstream | OpenCode release pinned in `compat/RELEASE` (`2.4.3`, older `2.2.5`) |
 | Core | `zajca/pohunek` at the tag in `CORE_TAG` |
-| Status | **bootstrap and capture kit**: slice 4 adds `requires`, `[placement]` with `owned_helpers`, the `ses_` assigned prefix and the smoke, and waits for the core release that carries them |
+| Status | **runtime package, not released**: `ses_` assigned reference, resume, placement with the owned server helper, smoke; not admitted to the index yet |
 
 Install by id (after admission): `pohunek plugin install pohunek.runtime.opencode`.
 
@@ -26,7 +26,8 @@ Install by id (after admission): `pohunek plugin install pohunek.runtime.opencod
 | `scripts/install-upstream.sh` | installs the pinned release from the npm registry into `$UPSTREAM_BIN`, checking the registry integrity and the binary digest |
 | `scripts/capture` | the capture kit, which produced `compat/capture/` and `corpus/` |
 | `scripts/capture-analysis` | the analyzer the kit uses for terminal bytes, process tables and the lock |
-| `scripts/check-lock` | checks that the descriptor's version range, `compat/RELEASE` and the compatibility lock agree, and that every recorded release was captured |
+| `scripts/smoke-opencode.sh` | the package's smoke script: the `ses_` reference, the standalone server and placement on the launch, then the same after a stop and a resume |
+| `scripts/check-lock` | checks that the descriptor's version range, `compat/RELEASE` and the compatibility lock agree, that every recorded release was captured, and that both reusable workflow calls pin the tag in `CORE_TAG` |
 | `scripts/check-evidence` | checks that no committed screen, analysis or process table names the host layout |
 | `scripts/model-stub` | the loopback OpenAI-compatible model stub the captures talk to |
 
@@ -45,6 +46,34 @@ the generic smoke caught before the manifest declared the protocol. Once the
 probe is answered, OpenCode reports `state=idle|working|blocked` about itself
 and those records decide the activity; the screen rules stay as the fallback
 for a record that stops matching the screen.
+
+## Sessions, resume and placement
+
+- **Session id.** Core assigns the OpenCode session id before the first launch:
+  `ses_<hyphenated UUIDv7>` (`[native_reference] assigned_prefix = "ses_"`),
+  passed as `--session <id>`. `pohunek session inspect` shows it as
+  `native_session_id`. OpenCode refuses an id without the `ses` prefix.
+- **Resume.** `pohunek session resume` relaunches `opencode --standalone
+  --session <same id>`, and OpenCode reopens that session from its database.
+  OpenCode keeps sessions in one SQLite database with no file per session, so
+  the descriptor declares `existence.check = "none"`: a resume of an id the
+  database no longer holds opens a fresh, empty session under the same id.
+- **Placement.** Core adds `--standalone` to every launch
+  (`[placement] keep_local_args`), so OpenCode starts a private
+  `opencode serve --stdio --port 0` instead of connecting to the shared
+  `opencode serve --service`. That server runs in a POSIX session of its own,
+  so it is declared as an owned helper (`executable = "opencode"`,
+  `argv1 = "serve"`). The worker counts it, and every process below it, as
+  part of the session while its parent chain reaches the PTY, and
+  `session inspect` reads placement `clean`. Without the declaration the
+  worker reports the server as `escaped`.
+- **Shared data.** Sessions use the user's own OpenCode data under
+  `$XDG_DATA_HOME/opencode`: the same credentials, history and database as a
+  hand-started `opencode`. Every OpenCode server, a `--standalone` one
+  included, runs the database's automation scheduler. If you use OpenCode
+  automations, set `"automations": false` in your global OpenCode config, or
+  a session can take the scheduler lease and its stop ends a running
+  automation.
 
 ## Capture
 
@@ -90,11 +119,12 @@ returns a `question` tool call, which draws the question form), `release-highlig
 (the dialog the TUI draws over the composer once after an update, and the
 composer after it is dismissed; the scenario records an older version as seen,
 which is what an installation that updated carries), `new-session` (`/new`),
-`exit`, `session-create`/`session-resume`/`session-unhyphenated` (the `ses_` shapes
-the 0.46 `assigned-reference-prefix-v1` feature generates, created and resumed)
-and `session-bare-create`/`session-bare-resume` (a bare UUID, the shape a
-v0.44.0 core generates; OpenCode answers `Expected a string starting with
-"ses"` and the descriptor therefore declares no native reference yet).
+`exit`, `session-create`/`session-resume` (the hyphenated `ses_` id core
+assigns, created and then resumed: the resumed screen shows the first turn,
+and the database holds one session under that id),
+`session-unhyphenated` (the same id without hyphens) and
+`session-bare-create`/`session-bare-resume` (a bare UUID, which OpenCode
+refuses with `Expected a string starting with "ses"`).
 
 Each scenario keeps its screens (`screen-*.txt`, with the tmux dead-pane banner
 removed so no wall clock reaches the corpus), the analysis of the terminal bytes
@@ -115,13 +145,16 @@ what a run that only added a scenario needs.
 
 ## Local checks
 
-Run these from the repository root. A checkout of the core tag under `../core`
-provides the kit and the daemon binaries the smoke reads; build them first, as
-the CI does:
+Run these from the repository root. A checkout of the tag in `CORE_TAG` under
+`../core` provides the kit. Its default build links libghostty-vt, so
+`LIBGHOSTTY_VT_DIR` names a directory that core's
+`scripts/build-libghostty-vt` built (or `--verify`-checked) for the host. The
+smoke reads the daemon binaries from the attested daemon archive of that tag,
+as the CI `release` row does:
 
 ```sh
-(cd ../core && cargo build --locked -p pohunek-plugin-kit --features daemon)
-(cd ../core && cargo build --locked -p pohunek-cli -p pohunek-daemon -p pohunek-session-worker)
+tag="$(cat CORE_TAG)"
+(cd ../core && cargo build --locked -p pohunek-plugin-kit)
 export UPSTREAM_BIN="$PWD/upstream-bin"
 bash scripts/install-upstream.sh
 ../core/target/debug/pohunek-plugin-kit lint --dir package
@@ -139,29 +172,40 @@ scripts/check-lock
 scripts/check-evidence
 scripts/check-evidence-selftest
 scripts/check-capture-isolation
+asset="pohunek-daemon-${tag#v}-x86_64-unknown-linux-gnu.tar.gz"
+gh release download "$tag" --repo zajca/pohunek --pattern "$asset" --dir dist
+commit="$(gh api "repos/zajca/pohunek/commits/$tag" --jq .sha)"
+gh attestation verify "dist/$asset" --repo zajca/pohunek \
+  --signer-workflow zajca/pohunek/.github/workflows/release-evidence.yml \
+  --signer-digest "$commit" --source-ref "refs/tags/$tag" --source-digest "$commit" \
+  --deny-self-hosted-runners
 mkdir -p release-dir
-cp ../core/target/debug/pohunek ../core/target/debug/pohunekd \
-  ../core/target/debug/pohunek-sessiond release-dir/
+tar -xzf "dist/$asset" -C release-dir --strip-components=1 --no-same-owner
 ../core/target/debug/pohunek-plugin-kit smoke --dir package --release-dir release-dir \
-  --upstream "$UPSTREAM_BIN" --json
+  --upstream "$UPSTREAM_BIN" --script scripts/smoke-opencode.sh --script-timeout 300 --json
 ```
+
+Run the smoke with no `POHUNEK_*` variable in the environment (outside a
+Pohunek session, or with them unset), and with a short `TMPDIR`: the isolated
+daemon's socket path lives below it.
 
 `OPENCODE_RELEASE=2.2.5 bash scripts/install-upstream.sh` installs the older
 release instead.
 
 ## CI
 
-`ci.yml` calls `zajca/pohunek/.github/workflows/plugin-ci.yml` at the core main
-commit `19bd06c673abfe31b778f21b407f787796be3f16`, with `core-tag: v0.44.0` for
-the `release` row, and passes `corpus-dir: corpus` and
-`upstream-install: scripts/install-upstream.sh`. The workflow ref is a commit,
-not the core tag, because v0.45.0 predates the step that builds and exports
-`LIBGHOSTTY_VT_DIR`; the nightly row builds core main, whose default product
-links libghostty. Move the workflow ref and `core-tag` together to the next
-core release that carries that step. A second job, `evidence`,
-checks out the repository and runs `scripts/check-evidence`,
-`scripts/check-lock` and `scripts/check-evidence-selftest`, so a host path or a
-drifted lock fails the run even when the build rows pass:
+`ci.yml` calls `zajca/pohunek/.github/workflows/plugin-ci.yml` at the tag in
+`CORE_TAG`, passes the same tag as `core-tag`, and passes `corpus-dir: corpus`,
+`upstream-install: scripts/install-upstream.sh`,
+`smoke-script: scripts/smoke-opencode.sh` and `smoke-script-timeout: "300"`.
+`release.yml` pins `plugin-release.yml` the same way, and `scripts/check-lock`
+fails when either call names another tag. There is no `previous-minor` row:
+the descriptor requires two features core 0.46.0 introduced, so a 0.45 kit
+refuses the package. A second job, `evidence`, checks out the repository and
+runs `scripts/check-evidence`, `scripts/check-lock` and
+`scripts/check-evidence-selftest`, then shellchecks the smoke and install
+scripts, so a host path, a drifted lock or a drifted core pin fails the run
+even when the build rows pass:
 
 - pull requests and the daily schedule run the `release` and `nightly` rows;
 - `evidence` runs on every pull request, push to `main` and the daily schedule;

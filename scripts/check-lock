@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Checks that the version range in the descriptor, the range in the upstream
 lock and the range the compatibility lock records are the same, and that every
-release the lock claims is a release the corpus was captured from.
+release the lock claims is a release the corpus was captured from, and that both reusable
+workflow calls pin the core tag in `CORE_TAG`.
 
 Run from the repository root: `scripts/check-lock`. Exits 1 with the difference.
 """
@@ -35,6 +36,28 @@ def descriptor_range(text):
         min_version.group(1) if min_version else None,
         below.group(1) if below else None,
     )
+
+
+def core_tag_problems(repo, core_tag):
+    # The reusable workflows are pinned by the same tag their `core-tag` input
+    # names, and both follow `CORE_TAG`; a workflow left on an older core would
+    # build or release the package against a core that lacks its features.
+    problems = []
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", core_tag):
+        problems.append(f"CORE_TAG holds {core_tag!r}, want vX.Y.Z")
+    workflows = {
+        "ci.yml": "plugin-ci.yml",
+        "release.yml": "plugin-release.yml",
+    }
+    for caller, reusable in workflows.items():
+        text = (repo / ".github" / "workflows" / caller).read_text(encoding="utf-8")
+        uses = re.findall(rf"uses:\s*zajca/pohunek/\.github/workflows/{re.escape(reusable)}@(\S+)", text)
+        tags = re.findall(r"core-tag:\s*(\S+)", text)
+        if uses != [core_tag]:
+            problems.append(f".github/workflows/{caller} calls {reusable} at {uses}, CORE_TAG is {core_tag}")
+        if tags != [core_tag]:
+            problems.append(f".github/workflows/{caller} passes core-tag {tags}, CORE_TAG is {core_tag}")
+    return problems
 
 
 def main():
@@ -75,6 +98,9 @@ def main():
             if not (declared_min <= version < declared_below):
                 problems.append(f"{version} is outside the declared range {declared_min}..{declared_below}")
 
+    core_tag = (repo / "CORE_TAG").read_text(encoding="utf-8").strip()
+    problems.extend(core_tag_problems(repo, core_tag))
+
     if problems:
         print("check-lock: FAILED")
         for problem in problems:
@@ -82,7 +108,8 @@ def main():
         return 1
     print(
         "check-lock ok: range "
-        f"{declared_min}..{declared_below}, releases {', '.join(sorted(captured))}"
+        f"{declared_min}..{declared_below}, releases {', '.join(sorted(captured))}, "
+        f"core {core_tag}"
     )
     return 0
 

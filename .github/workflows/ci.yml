@@ -5,10 +5,10 @@ on:
   push:
     branches: [main]
   schedule:
-    # The daily run repeats the pull request rows. The `previous-minor` row
-    # is added once `CORE_TAG` is v0.45.0 or later: the row builds the kit
-    # from the newest release of the previous minor, and only core 0.45 and
-    # later ship `crates/plugin-kit` there (see `plugin-ci.yml`).
+    # The daily run repeats the pull request rows. There is no
+    # `previous-minor` row: the descriptor requires
+    # `placement-owned-helper-v1` and `assigned-reference-prefix-v1`, which
+    # core 0.46.0 introduced, so a 0.45 kit refuses the package.
     - cron: "17 3 * * *"
   workflow_dispatch:
 
@@ -25,18 +25,21 @@ permissions:
 
 jobs:
   plugin-ci:
-    # The nightly row builds the kit from core main, whose default product
-    # links libghostty. v0.45.0 predates the reusable workflow step that builds
-    # and exports LIBGHOSTTY_VT_DIR, so pin the workflow to the core main commit
-    # that carries it; the release row still builds and smokes CORE_TAG. Move
-    # this ref and `core-tag` to the next core release that has the step.
-    uses: zajca/pohunek/.github/workflows/plugin-ci.yml@19bd06c673abfe31b778f21b407f787796be3f16
+    # The workflow ref and `core-tag` both name the tag in `CORE_TAG`
+    # (`scripts/check-lock` keeps the three equal). The release row smokes
+    # that tag's attested daemon archive.
+    uses: zajca/pohunek/.github/workflows/plugin-ci.yml@v0.46.1
     with:
-      core-tag: v0.44.0
+      core-tag: v0.46.1
       rows: '["release", "nightly"]'
       package-dir: package
       corpus-dir: corpus
       upstream-install: scripts/install-upstream.sh
+      smoke-script: scripts/smoke-opencode.sh
+      # The script waits 40 s (one 30 s placement check interval plus a
+      # margin) on the launch and again on the resume; a run takes about two
+      # minutes locally.
+      smoke-script-timeout: "300"
     permissions:
       contents: read
 
@@ -61,6 +64,15 @@ jobs:
           scripts/check-evidence
           scripts/check-lock
           scripts/check-evidence-selftest
+      # The smoke script runs only inside the build rows' smoke, so it is
+      # linted here too. Pinned, as in the sibling plugin repositories, so CI
+      # and local runs agree.
+      - name: shellcheck the smoke and install scripts
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/sc"
+          "$RUNNER_TEMP/sc/bin/pip" install --quiet shellcheck-py==0.11.0.1
+          "$RUNNER_TEMP/sc/bin/shellcheck" scripts/smoke-opencode.sh scripts/install-upstream.sh
 
   daily-failure:
     name: report a failing daily run

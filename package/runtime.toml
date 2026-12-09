@@ -3,27 +3,27 @@
 # The package runs `opencode --standalone`: a private server inside the session
 # instead of the shared background service. `package/detect.toml` classifies the
 # screens the capture kit committed under `corpus/`, and `compat/RELEASE` pins
-# the upstream release this descriptor is verified against.
-#
-# The visual-studio features the OpenCode package needs from core 0.46
-# (`placement-owned-helper-v1` for the detached `opencode-pty` daemon and
-# `assigned-reference-prefix-v1` for the `ses_` reference) are declared in the
-# package release of slice 4, once the core release that carries them exists.
-# Until then no native reference is declared and resume is unsupported, because
-# OpenCode accepts only ids that start with `ses` and this core generates a bare
-# UUID (evidence: `compat/capture/*/*/session-bare-create`).
+# the upstream release this descriptor is verified against. The core release in
+# `CORE_TAG` provides every feature `requires` names.
 
 schema = 1
 id = "pohunek.runtime.opencode"
 version = "0.1.0"
 runtime_api = 1
-requires = ["launch-env-v1"]
+requires = [
+  "launch-env-v1",
+  "placement-v1",
+  "placement-owned-helper-v1",
+  "assigned-reference-prefix-v1",
+]
 
 [runtime]
 id = "opencode"
 name = "OpenCode"
 program = "opencode"
-args = ["--standalone"]
+# `--standalone` comes from `[placement] keep_local_args`, which core adds to
+# the create and the resume launch alike.
+args = []
 detect_manifest = "detect.toml"
 prompt_arg = false
 # `opencode --version` prints `opencode v<release>`; the range contains the
@@ -39,21 +39,43 @@ submit_delay_ms = 150
 text_policy = "unrestricted"
 
 [resume]
-# OpenCode itself requires the `ses` prefix (`Expected a string starting with
-# "ses"` for a bare id, see `compat/capture/*/session-bare-create`), and a
-# v0.44.0 core generates a bare UUID for `assigned`. Resume returns in slice 4
-# with the 0.46 `assigned-reference-prefix-v1` feature and its `ses_` prefix.
-supported = false
-
-[fork]
-supported = false
+# `--session <id>` resumes the OpenCode session with that id, or creates it
+# under exactly that id (`compat/capture/*/*/session-create` and
+# `session-resume`).
+supported = true
+reference_kind = "id"
+args = ["--session", "{reference}"]
 
 [native_reference]
-# A v0.44.0 core passes a bare UUID, which OpenCode refuses; declaring `none`
-# keeps the descriptor honest about the tag it is verified against.
-strategy = "none"
+# Core generates `ses_<hyphenated UUIDv7>` and passes it on the first launch, so
+# the OpenCode session id is known before OpenCode starts. OpenCode refuses an
+# id that does not start with `ses` (`Expected a string starting with "ses"`,
+# `compat/capture/*/*/session-bare-create`).
+strategy = "assigned"
+assigned_prefix = "ses_"
+launch_args = ["--session", "{reference}"]
+
+[native_reference.existence]
+# OpenCode keeps its sessions in one SQLite database, with no file per session
+# to look for. A resume of an id the database no longer holds opens a fresh,
+# empty session under the same id.
+check = "none"
 
 [launch_env]
 # The first screen is drawn from the bundled catalog; the update check would
 # reach the network before it and is never wanted inside a session.
 OPENCODE_DISABLE_AUTOUPDATE = "1"
+
+[placement]
+mode = "in_process"
+# Without `--standalone` the TUI connects to, or starts, the shared
+# `opencode serve --service`, a detached service that outlives the session
+# (upstream `packages/client/src/service-contender.ts`).
+keep_local_args = ["--standalone"]
+# `--standalone` starts its private server as `opencode serve --stdio --port 0`
+# in a POSIX session of its own (every process tree under `compat/capture/`).
+# The server is a child of the TUI and exits when the TUI's end closes its
+# stdin lease, so the worker counts it,
+# and every process below it, as part of the session while its parent chain
+# reaches the PTY.
+owned_helpers = [{ executable = "opencode", argv1 = "serve" }]
