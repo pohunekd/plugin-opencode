@@ -69,11 +69,13 @@ OPENCODE_DISABLE_AUTOUPDATE = "1"
 [placement]
 mode = "in_process"
 # Without `--standalone` the TUI connects to, or starts, the shared
-# `opencode serve --service`, which outlives the session.
+# `opencode serve --service`, a detached service that outlives the session
+# (upstream `packages/client/src/service-contender.ts`).
 keep_local_args = ["--standalone"]
 # `--standalone` starts its private server as `opencode serve --stdio --port 0`
 # in a POSIX session of its own (every process tree under `compat/capture/`).
-# The server is a child of the TUI and ends with it, so the worker counts it,
+# The server is a child of the TUI and exits when the TUI's end closes its
+# stdin lease, so the worker counts it,
 # and every process below it, as part of the session while its parent chain
 # reaches the PTY.
 owned_helpers = [{ executable = "opencode", argv1 = "serve" }]

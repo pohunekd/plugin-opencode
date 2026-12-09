@@ -126,8 +126,12 @@ ok "launch (standalone, server pid $server in its own session, placement clean)"
 
 out="$(pohunek session stop "$session" 2>&1)" || fail "stop" "$out"
 wait_state stopped
+# The stop signals the PTY's process group; the server, in a session of its
+# own, exits by itself once the TUI's end closes its stdin lease.
+deadline=$((SECONDS + wait_s))
 for pid in "$agent" "$server"; do
-  [ ! -d "/proc/$pid" ] || fail "stop" "pid $pid of the stopped launch still runs"
+  while [ -d "/proc/$pid" ] && [ $SECONDS -lt $deadline ]; do sleep 1; done
+  [ ! -d "/proc/$pid" ] || fail "stop" "pid $pid of the stopped launch still runs after ${wait_s}s"
 done
 ok "stop (agent and server gone)"
 

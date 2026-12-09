@@ -36,8 +36,9 @@ jobs:
       corpus-dir: corpus
       upstream-install: scripts/install-upstream.sh
       smoke-script: scripts/smoke-opencode.sh
-      # The script waits one placement check interval (30 s) on the launch and
-      # again on the resume; a run takes about two minutes locally.
+      # The script waits 40 s (one 30 s placement check interval plus a
+      # margin) on the launch and again on the resume; a run takes about two
+      # minutes locally.
       smoke-script-timeout: "300"
     permissions:
       contents: read
