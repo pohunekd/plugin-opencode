@@ -26,10 +26,12 @@ Install by id (after admission): `pohunek plugin install pohunek.runtime.opencod
 | `scripts/install-upstream.sh` | installs the pinned release from the npm registry into `$UPSTREAM_BIN`, checking the registry integrity and the binary digest |
 | `scripts/capture` | the capture kit, which produced `compat/capture/` and `corpus/` |
 | `scripts/capture-analysis` | the analyzer the kit uses for terminal bytes, process tables and the lock |
-| `scripts/smoke-opencode.sh` | the package's smoke script: the `ses_` reference, the standalone server and placement on the launch, then the same after a stop and a resume |
+| `scripts/smoke-opencode.sh` | the package's smoke script: the `ses_` reference, the standalone server and placement on the launch, then the same after a stop and a resume, the `opencode-pty` daemon below the private server, and the refused input on the permission dialog (against the model stub) |
 | `scripts/check-lock` | checks that the descriptor's version range, `compat/RELEASE` and the compatibility lock agree, that every recorded release was captured, and that both reusable workflow calls pin the tag in `CORE_TAG` |
 | `scripts/check-evidence` | checks that no committed screen, analysis or process table names the host layout |
-| `scripts/model-stub` | the loopback OpenAI-compatible model stub the captures talk to |
+| `scripts/model-stub` | the loopback OpenAI-compatible model stub the captures and the smoke's blocked check talk to |
+| `scripts/negative-corpus` | derives the negative corpus cases (a transcript quoting detection phrases) from the captured screens |
+| `scripts/check-negative-corpus` | checks that the committed negative screens and cases are what `scripts/negative-corpus` derives |
 
 ## Detection
 
@@ -46,6 +48,25 @@ the generic smoke caught before the manifest declared the protocol. Once the
 probe is answered, OpenCode reports `state=idle|working|blocked` about itself
 and those records decide the activity; the screen rules stay as the fallback
 for a record that stops matching the screen.
+
+The screen rules do not follow quoted text: a transcript that quotes
+`Permission required`, `Allow once`, `Ask anything` or `esc interrupt` (a `cat`
+of the manifest, a pasted log) keeps the state of the screen, because each rule
+also requires the structure of the real state (see the header of `detect.toml`
+and the `quoted-*` cases of `corpus/cases.toml`).
+
+A new session reads `working` for about two seconds before it reads `idle`, with
+no provider and no turn running. The host reports `working` from the process
+source while the TUI starts writing, until the TUI draws its first frame and its
+program-status record says `idle`; the `osc_progress` source then takes over
+once the debounce has confirmed it. That first reading comes from the host, not
+from a rule of this manifest.
+
+`[input] refuse_while_blocked = true` makes `pohunek session input` fail with
+`session_input_blocked` while the session reads `blocked`; the dialog is answered
+with `pohunek attach`. `ready = "screen_idle"` holds the initial input until the
+manifest's idle rule matches on the screen, instead of releasing it on the
+bracketed-paste signal.
 
 ## Sessions, resume and placement
 
@@ -182,7 +203,7 @@ gh attestation verify "dist/$asset" --repo zajca/pohunek \
 mkdir -p release-dir
 tar -xzf "dist/$asset" -C release-dir --strip-components=1 --no-same-owner
 ../core/target/debug/pohunek-plugin-kit smoke --dir package --release-dir release-dir \
-  --upstream "$UPSTREAM_BIN" --script scripts/smoke-opencode.sh --script-timeout 300 --json
+  --upstream "$UPSTREAM_BIN" --script scripts/smoke-opencode.sh --script-timeout 420 --json
 ```
 
 Run the smoke with no `POHUNEK_*` variable in the environment (outside a
@@ -197,13 +218,14 @@ release instead.
 `ci.yml` calls `zajca/pohunek/.github/workflows/plugin-ci.yml` at the tag in
 `CORE_TAG`, passes the same tag as `core-tag`, and passes `corpus-dir: corpus`,
 `upstream-install: scripts/install-upstream.sh`,
-`smoke-script: scripts/smoke-opencode.sh` and `smoke-script-timeout: "300"`.
+`smoke-script: scripts/smoke-opencode.sh` and `smoke-script-timeout: "420"`.
 `release.yml` pins `plugin-release.yml` the same way, and `scripts/check-lock`
 fails when either call names another tag. There is no `previous-minor` row:
 the descriptor requires two features core 0.46.0 introduced, so a 0.45 kit
 refuses the package. A second job, `evidence`, checks out the repository and
-runs `scripts/check-evidence`, `scripts/check-lock` and
-`scripts/check-evidence-selftest`, then shellchecks the smoke and install
+runs `scripts/check-evidence`, `scripts/check-lock`,
+`scripts/check-evidence-selftest` and `scripts/check-negative-corpus`, then
+shellchecks the capture kit, the smoke, install and negative-corpus check
 scripts, so a host path, a drifted lock or a drifted core pin fails the run
 even when the build rows pass:
 

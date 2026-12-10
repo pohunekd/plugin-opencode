@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Derive the negative detection corpus from the captured screens.
+
+usage: scripts/negative-corpus --corpus DIR --release RELEASE
+
+A negative case is a captured idle or working screen whose transcript quotes
+phrases the detection rules look for (a `cat` of `package/detect.toml`, a pasted
+session log). The composer, the status line and the progress bar are the captured
+ones; only transcript rows between the first reply and the composer are written.
+The detector must keep reporting the state of the captured screen.
+
+The screens are written below DIR/screens, and one `[[case]]` block per screen is
+printed on stdout, for `scripts/capture` to append to `cases.toml`.
+"""
+
+import argparse
+import sys
+import textwrap
+from pathlib import Path
+
+# First transcript row the quote is written at, the last row it may reach, and
+# the indent that makes it read as transcript text beside the captured rows.
+QUOTE_START_ROW = 10
+QUOTE_LAST_ROW = 31
+QUOTE_INDENT = "     "
+# The quote is wrapped to the screen width minus the indent and a margin.
+WRAP_MARGIN = 6
+
+MANIFEST_QUOTE = [
+    "$ cat package/detect.toml",
+    'any = [{ contains = "Permission required" }, { contains = "Allow once" }]',
+    'any = [{ contains = "Type your" }, { contains = "enter submit" }]',
+    'any = [{ contains = "What\'s new in " }]',
+    'all = [{ contains = "⬝" }, { contains = "esc" }]',
+    'any = [{ contains = "Ask anything" }]',
+]
+MANIFEST_QUOTE_NARROW = [
+    "$ cat detect.toml",
+    '"Permission',
+    'required"',
+    '"Allow once"',
+    '"Type your"',
+    '"enter submit"',
+    '"What\'s new in "',
+    '"⬝" "esc"',
+    '"Ask anything"',
+]
+LOG_QUOTE = [
+    "$ cat session.log",
+    "△ Permission required",
+    "Allow once   Always allow   Reject",
+    "■■■■⬝⬝⬝⬝ esc interrupt",
+    '┃  Ask anything… "Fix broken tests"',
+    "↑↓ select  enter submit  esc dismiss",
+    "3. Type your own answer",
+    "What's new in 2.4.3",
+    "ok enter",
+]
+LOG_QUOTE_NARROW = [
+    "$ cat session.log",
+    "△ Permission required",
+    "Allow once",
+    "■■■■⬝⬝⬝⬝ esc interrupt",
+    "Ask anything",
+    "enter submit",
+    "3. Type your own",
+    "What's new in 2.4.3",
+]
+INTERRUPT_QUOTE = ["$ tail turn.log", "■■■■⬝⬝⬝⬝ esc interrupt", "esc interrupt"]
+
+NARROW_WIDTH = 20
+
+CASES_COMMENT = """# Negative cases: the transcript quotes phrases the rules look for (a `cat` of
+# `package/detect.toml`, a pasted session log) on a screen whose own state is idle
+# or working. They are the captured `after-turn` and `working` screens with the
+# quoted lines written into the transcript by `scripts/negative-corpus`; a quote
+# must not move the classification to the state the phrase names.
+
+"""
+
+# (kind, base scenario, widths, expected activity)
+RECIPES = [
+    ("manifest", "after-turn", (20, 60, 100), "idle"),
+    ("log", "after-turn", (20, 60, 100), "idle"),
+    ("interrupt", "after-turn", (60,), "idle"),
+    ("manifest", "working", (100,), "working"),
+    ("log", "working", (20,), "working"),
+]
+
+
+def quote_for(kind: str, width: int) -> list[str]:
+    narrow = width <= NARROW_WIDTH
+    if kind == "manifest":
+        return MANIFEST_QUOTE_NARROW if narrow else MANIFEST_QUOTE
+    if kind == "log":
+        return LOG_QUOTE_NARROW if narrow else LOG_QUOTE
+    if kind == "interrupt":
+        return INTERRUPT_QUOTE
+    raise SystemExit(f"negative-corpus: unknown quote kind {kind}")
+
+
+def compose(base: str, kind: str, width: int, label: str) -> str:
+    rows = base.split("\n")
+    height = len(rows)
+    rows += [""] * (QUOTE_LAST_ROW + 1)
+    body: list[str] = []
+    for line in quote_for(kind, width):
+        body += textwrap.wrap(
+            line,
+            width - WRAP_MARGIN,
+            break_long_words=True,
+            break_on_hyphens=False,
+            subsequent_indent="  ",
+        ) or [""]
+    if QUOTE_START_ROW + len(body) - 1 > QUOTE_LAST_ROW:
+        raise SystemExit(f"negative-corpus: {label} quote reaches row {QUOTE_START_ROW + len(body) - 1}")
+    for index, line in enumerate(body):
+        rows[QUOTE_START_ROW + index] = QUOTE_INDENT + line
+    return "\n".join(rows[:height])
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--corpus", required=True, type=Path)
+    parser.add_argument("--release", required=True)
+    args = parser.parse_args()
+    screens = args.corpus / "screens"
+    sys.stdout.write(CASES_COMMENT)
+    for kind, scenario, widths, expect in RECIPES:
+        for width in widths:
+            source = screens / f"{scenario}-{args.release}-{width}.txt"
+            if not source.is_file():
+                raise SystemExit(f"negative-corpus: missing {source}")
+            name = f"quoted-{kind}-{'idle' if scenario == 'after-turn' else scenario}-{args.release}-{width}.txt"
+            text = compose(source.read_text(encoding="utf-8"), kind, width, name)
+            (screens / name).write_text(text, encoding="utf-8")
+            sys.stdout.write(f'[[case]]\nscreen = "{name}"\nwidth = {width}\nexpect = "{expect}"\n\n')
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

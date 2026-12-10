@@ -37,9 +37,9 @@ jobs:
       upstream-install: scripts/install-upstream.sh
       smoke-script: scripts/smoke-opencode.sh
       # The script waits 40 s (one 30 s placement check interval plus a
-      # margin) on the launch and again on the resume; a run takes about two
-      # minutes locally.
-      smoke-script-timeout: "300"
+      # margin) on the launch, the resume and the PTY daemon check; a run
+      # takes about two minutes locally.
+      smoke-script-timeout: "420"
     permissions:
       contents: read
 
@@ -64,15 +64,21 @@ jobs:
           scripts/check-evidence
           scripts/check-lock
           scripts/check-evidence-selftest
+          scripts/check-negative-corpus
       # The smoke script runs only inside the build rows' smoke, so it is
-      # linted here too. Pinned, as in the sibling plugin repositories, so CI
-      # and local runs agree.
-      - name: shellcheck the smoke and install scripts
+      # linted here too, with the capture kit and the scripts of this job.
+      # Pinned, as in the sibling plugin repositories, so CI and local runs
+      # agree.
+      - name: shellcheck the shell scripts
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/sc"
           "$RUNNER_TEMP/sc/bin/pip" install --quiet shellcheck-py==0.11.0.1
-          "$RUNNER_TEMP/sc/bin/shellcheck" scripts/smoke-opencode.sh scripts/install-upstream.sh
+          "$RUNNER_TEMP/sc/bin/shellcheck" \
+            scripts/capture \
+            scripts/check-negative-corpus \
+            scripts/install-upstream.sh \
+            scripts/smoke-opencode.sh
 
   daily-failure:
     name: report a failing daily run

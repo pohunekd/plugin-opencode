@@ -1,0 +1,40 @@
+ ⠹ capture title  +
+
+ ┃
+ ┃  say something
+ ┃
+
+
+
+
+
+     $ cat
+       session.log
+     △ Permission
+       required
+     Allow once
+     ■■■■⬝⬝⬝⬝ esc
+       interrupt
+     Ask anything
+     enter submit
+     3. Type your
+       own
+     What's new in
+       2.4.3
+
+
+
+
+
+
+
+
+
+
+ ┃
+ ┃
+ ┃
+ ┃ Stub model
+ ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  ■■■■⬝⬝⬝esc...rupt
+

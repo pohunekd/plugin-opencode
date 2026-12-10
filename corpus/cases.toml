@@ -195,3 +195,54 @@ screen = "release-highlights-2.2.5-100.txt"
 width = 100
 expect = "blocked"
 
+# Negative cases: the transcript quotes phrases the rules look for (a `cat` of
+# `package/detect.toml`, a pasted session log) on a screen whose own state is idle
+# or working. They are the captured `after-turn` and `working` screens with the
+# quoted lines written into the transcript by `scripts/negative-corpus`; a quote
+# must not move the classification to the state the phrase names.
+
+[[case]]
+screen = "quoted-manifest-idle-2.4.3-20.txt"
+width = 20
+expect = "idle"
+
+[[case]]
+screen = "quoted-manifest-idle-2.4.3-60.txt"
+width = 60
+expect = "idle"
+
+[[case]]
+screen = "quoted-manifest-idle-2.4.3-100.txt"
+width = 100
+expect = "idle"
+
+[[case]]
+screen = "quoted-log-idle-2.4.3-20.txt"
+width = 20
+expect = "idle"
+
+[[case]]
+screen = "quoted-log-idle-2.4.3-60.txt"
+width = 60
+expect = "idle"
+
+[[case]]
+screen = "quoted-log-idle-2.4.3-100.txt"
+width = 100
+expect = "idle"
+
+[[case]]
+screen = "quoted-interrupt-idle-2.4.3-60.txt"
+width = 60
+expect = "idle"
+
+[[case]]
+screen = "quoted-manifest-working-2.4.3-100.txt"
+width = 100
+expect = "working"
+
+[[case]]
+screen = "quoted-log-working-2.4.3-20.txt"
+width = 20
+expect = "working"
+

@@ -15,6 +15,7 @@ requires = [
   "placement-v1",
   "placement-owned-helper-v1",
   "assigned-reference-prefix-v1",
+  "input-refuse-while-blocked-v1",
 ]
 
 [runtime]
@@ -37,6 +38,13 @@ version_probe = { parser = "semver-line-v1", line = "opencode v{version}", args 
 bracketed_paste = true
 submit_delay_ms = 150
 text_policy = "unrestricted"
+# Initial input waits for the manifest's idle rule on the screen (the composer),
+# not for the bracketed-paste signal.
+ready = "screen_idle"
+# The permission dialog and the question form take the place of the composer,
+# and the release-highlights dialog opens over it, so typed text cannot answer
+# them.
+refuse_while_blocked = true
 
 [resume]
 # `--session <id>` resumes the OpenCode session with that id, or creates it

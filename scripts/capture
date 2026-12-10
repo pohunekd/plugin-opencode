@@ -42,7 +42,7 @@ EMIT_PREFIX=""
 STUB_PORT=18431
 # Placeholder provider key: the stub serves any bearer token and never logs it.
 STUB_KEY=capture-placeholder-key
-STUB_MODEL=stub-model
+STUB_MODEL="stub-model"
 PROVIDER_ID=stub
 # Seconds the screen must stay unchanged before a state is captured, and the
 # bound on any wait.
@@ -590,7 +590,7 @@ run_scenario() {
   if [ -n "$ONLY" ] && ! printf '%s/%s' "$release" "$name" | grep -Eq -- "$ONLY"; then
     return 0
   fi
-  local prefix stub script
+  local prefix script
   prefix="$(prefix_dir "$release")"
   script="$(scenario_script "$name")"
   log "$release $width $name"
@@ -866,7 +866,8 @@ drive_session() {
 # session_rows <scenario dir>: the session ids and titles the private database
 # holds after the run, as `id title;` pairs. Empty when sqlite3 is unavailable.
 session_rows() {
-  local s="$1" db="$s/data/opencode/opencode.db"
+  local s="$1" db
+  db="$s/data/opencode/opencode.db"
   if ! command -v sqlite3 >/dev/null 2>&1 || [ ! -s "$db" ]; then
     printf ''
     return 0
@@ -913,6 +914,12 @@ corpus_cases() {
     for width in 20 60 100; do corpus_screen "$release" "$width" question question blocked || true; done
     for width in 20 60 100; do corpus_screen "$release" "$width" release-highlights highlights blocked || true; done
   done
+  # The negative cases quote detection phrases into the newest release's
+  # captured idle and working screens.
+  python3 -I "$REPO_DIR/scripts/negative-corpus" --corpus "$OUT/corpus" \
+    --release "${RELEASES%% *}" >>"$partial" || FAILURES+=("corpus: negative cases")
+  # The backticks in the header are literal comment text, not expansions.
+  # shellcheck disable=SC2016
   {
     printf '# Detection corpus of the OpenCode runtime plugin.\n'
     printf '#\n'
