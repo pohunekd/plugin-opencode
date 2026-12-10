@@ -4,6 +4,29 @@ All notable changes to this plugin repository are recorded here.
 
 ## Unreleased
 
+- Detection no longer follows quoted text. Each rule in `package/detect.toml`
+  now pairs its phrase with the structure of the real state: the permission
+  and question dialogs replace the composer (no run of `▀` border on screen)
+  and start their rows at the frame edge, the release-highlights dialog ends
+  its title row in the `esc` close hint, the turn indicator is read from the
+  bottom rows only, and `Ask anything` must start a row. A transcript that
+  quotes `Permission required`, `Allow once`, `Ask anything` or `esc interrupt`
+  (a `cat` of the manifest, a pasted log) keeps the state of the screen.
+  `corpus/cases.toml` carries nine negative cases for it, derived from the
+  captured screens by `scripts/negative-corpus` (called by `scripts/capture`)
+  and checked by `scripts/check-negative-corpus`.
+- `[input] refuse_while_blocked = true` (`input-refuse-while-blocked-v1`) with
+  `ready = "screen_idle"`: `session input` to a session that reads `blocked`
+  fails with `session_input_blocked` instead of typing into a dialog. The smoke
+  script routes a resumed session to the loopback model stub with an `ask`
+  permission, waits for the permission dialog and checks the refusal.
+- The smoke script also runs a permitted long shell call under the stub and
+  checks that the `opencode-pty daemon` it starts is a child of the private
+  `opencode serve --stdio` (so the owned-helper descendant rule covers it, and
+  no second descriptor entry is needed), that placement stays `clean` while it
+  runs, and that it is gone after the stop. `smoke-script-timeout` is 420.
+- The `evidence` job shellchecks `scripts/capture` and the new check script,
+  and the capture kit's findings are fixed.
 - `CORE_TAG` and both reusable workflow calls pin the released core
   `v0.46.1`, the first release line with `placement-owned-helper-v1` and
   `assigned-reference-prefix-v1`. `scripts/check-lock` fails when a workflow

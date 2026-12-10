@@ -4,9 +4,13 @@
 # `corpus/screens/`: the composer is the idle state, the interrupt bar and the
 # progress bar are the working state, and the permission dialog, the question
 # form and the release-highlights dialog are the blocked state. The rules read
-# the whole recent screen, so a phrase that a transcript quotes (a `cat` of this
-# file, a pasted log) is not distinguished from the state it names. Issue #6
-# tracks the negative corpus cases that will pin that boundary.
+# the whole recent screen, so each rule pairs its phrase with the structure of
+# the real state: the permission and question dialogs replace the composer (no
+# run of `▀` border on screen) and start their rows at the dialog frame, the
+# turn indicator sits in the bottom rows, and the highlights dialog ends its
+# title row in the `esc` hint. A transcript that quotes a phrase (a `cat` of
+# this file, a pasted log) keeps the composer on screen and lacks that
+# structure. The `quoted-*` cases of `corpus/cases.toml` pin the boundary.
 #
 # Before it draws its first frame the TUI asks the terminal for the OSC 7501
 # program-status protocol (`ESC ] 7501 ; ? ST`) and waits for the echo; without
@@ -25,7 +29,14 @@ id = "blocked_permission"
 state = "blocked"
 priority = 200
 region = "whole_recent"
-any = [{ contains = "Permission required" }, { contains = "Allow once" }]
+# The title row starts with the warning mark and the button row with `Allow once`;
+# at width 20 the title wraps after `Permission`. The `▀` run is the composer's
+# bottom border, which a dialog replaces.
+any = [
+  { all = [{ line_regex = "^\\s*┃?\\s*△" }, { contains = "Permission" }] },
+  { line_regex = "^\\s*┃?\\s*Allow once(\\s|$)" },
+]
+not = { contains = "▀▀▀▀▀▀" }
 
 [[rules]]
 id = "blocked_question"
@@ -36,7 +47,8 @@ region = "whole_recent"
 # drawn one fragment per line (`ent`/`er`/`sub`/`mit`), while the wrapped option
 # `3. Type your` stays intact, so that is the second gate and the one the
 # width-20 capture matches.
-any = [{ contains = "Type your" }, { contains = "enter submit" }]
+any = [{ line_regex = "^\\s*┃?\\s*[0-9]\\. Type your" }, { line_regex = "^\\s*┃?\\s*↑↓ .*enter submit" }]
+not = { contains = "▀▀▀▀▀▀" }
 
 [[rules]]
 id = "blocked_release_highlights"
@@ -45,16 +57,21 @@ priority = 180
 region = "whole_recent"
 # Opened once after an update, over the composer, when a `seen` version older
 # than the running one is recorded (packages/tui/src/util/highlights.ts).
-# The title wraps to `What's` / `new in 2.` / `4.3` at width 20, and only the
-# wrapped half stays inside the visible region, so a version-shaped `new in`
-# line is the fallback.
-any = [{ contains = "What's new in " }, { line_regex = "^\\s*new in [0-9][0-9.]*$" }]
+# The dialog's title row ends in its `esc` close hint at the right edge; a
+# transcript line that quotes the title does not. The title wraps to `What's` /
+# `new in 2.` / `4.3` at width 20, and only the wrapped half stays inside the
+# visible region, so a version-shaped `new in` row next to the dialog's footer
+# (`ok enter`, or the clipped `scroll` hint) is the fallback.
+any = [
+  { line_regex = "^\\s*What's( new in [0-9][0-9.]*)?\\s+esc\\s*$" },
+  { all = [{ line_regex = "^\\s*new in [0-9][0-9.]*$" }, { line_regex = "^\\s*(ok enter|scroll )" }] },
+]
 
 [[rules]]
 id = "working_turn"
 state = "working"
 priority = 100
-region = "whole_recent"
+region = "bottom_non_empty_lines(3)"
 # A running turn draws the progress bar above the interrupt hint; its unfilled
 # cells render as ⬝ at every width, while the hint itself truncates
 # (`esc interrupt`, `esc ...rrupt`, `esc...rupt`). A dialog's close hint is a
@@ -71,7 +88,7 @@ region = "whole_recent"
 # shows its transcript above the composer. The composer's bottom border is drawn
 # in both states, so it is the idle marker, and a running turn is caught by the
 # higher-priority working rule.
-any = [{ contains = "Ask anything" }, { contains = "╹▀▀" }]
+any = [{ line_regex = "^\\s*┃?\\s*Ask anything" }, { contains = "╹▀▀" }]
 
 [program_status]
 # The app name the TUI puts in its records (`packages/tui/src/context/

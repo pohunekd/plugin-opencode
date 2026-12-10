@@ -1,0 +1,40 @@
+   capture title                 +
+
+  ┃
+  ┃  say something
+  ┃
+
+     capture reply
+
+     Build · Stub model · 3.1s · 1000.0 tok/s
+
+     $ cat package/detect.toml
+     any = [{ contains = "Permission required" }, { contains = "Allow once" }]
+     any = [{ contains = "Type your" }, { contains = "enter submit" }]
+     any = [{ contains = "What's new in " }]
+     all = [{ contains = "⬝" }, { contains = "esc" }]
+     any = [{ contains = "Ask anything" }]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · Stub model Stub
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /tmp/capture/ws:main                                                    15 (0%)  ctrl+p commands
+
